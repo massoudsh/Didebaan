@@ -7,9 +7,29 @@ const TOOLS = [
   ['graph', 'شبکهٔ ارتباطات', 'ردیابی دستگاه، پذیرنده و حساب مقصد مشتری'],
   ['screen', 'غربالگری فارسی', 'تطبیق نام فارسی و شناسهٔ ملی با فهرست پایش'],
   ['sla', 'مهلت رسیدگی', 'نمایش پرونده‌های دیرکرددار و نزدیک به پایان مهلت'],
+  ['rating', 'امتیاز ریسک مشتری', 'امتیاز قابل‌توضیح با تفکیک عوامل و سطح دادرسی لازم'],
+  ['prioritize', 'اولویت‌بندی هوشمند', 'رتبه‌بندی پرونده‌های باز بر پایهٔ شدت، ریسک، تأخیر و ریسک موجودیت'],
+  ['effectiveness', 'اثربخشی قوانین', 'نرخ مثبت کاذب و حجم هشدار هر قانون از تصمیم‌های ثبت‌شده'],
   ['export', 'بستهٔ شواهد', 'دریافت هشدار، دلایل، تاریخچه و تصویر فعلی قوانین'],
 ];
 const SIMULATION_TYPES = ['THRESHOLD', 'PATTERN', 'BEHAVIORAL', 'GEOGRAPHIC'];
+const SIGNAL_LABELS = {
+  review_threshold: 'بازبینی آستانه',
+  monitor: 'پایش',
+  effective: 'اثربخش',
+  insufficient_data: 'دادهٔ ناکافی',
+  no_alerts: 'بدون هشدار',
+};
+const LEVEL_LABELS = { LOW: 'کم', MEDIUM: 'متوسط', HIGH: 'بالا', CRITICAL: 'بحرانی' };
+const DUE_DILIGENCE_LABELS = { STANDARD: 'معمول', CDD: 'شناسایی مشتری (CDD)', EDD: 'شناسایی مضاعف (EDD)' };
+const ENTITY_KINDS = { customer: 'مشتری', device: 'دستگاه', merchant: 'پذیرنده', counterparty: 'حساب مقابل' };
+
+export function riskRatingNarrative(rating) {
+  if (!rating?.factors?.length) return '';
+  const sorted = [...rating.factors].sort((a, b) => b.contribution - a.contribution);
+  const top = sorted[0];
+  return `بیشترین سهم در امتیاز ${rating.score} مربوط به «${top.label}» با ${top.contribution} از ۱۰۰ است.`;
+}
 
 function RelationshipGraph({ data }) {
   const visible = data.nodes.slice(0, 25);
@@ -31,8 +51,10 @@ function RelationshipGraph({ data }) {
       {data.nodes.length > 25 && <p className="muted">نمودار فقط ۲۵ گرهٔ اول را نشان می‌دهد؛ همهٔ ارتباطات نمونه در جدول آمده‌اند.</p>}
       <div className="table-wrap"><table className="intelligence-table"><thead><tr><th>نوع ارتباط</th><th>شناسه</th><th>تراکنش در نمونه</th></tr></thead><tbody>
         {data.edges.map((edge) => {
-          const node = data.nodes.find((item) => item.id === edge.target);
-          return <tr key={edge.target}><td>{({ device: 'دستگاه', merchant: 'پذیرنده', account: 'حساب مقصد' })[node.kind]}</td><td dir="ltr">{node.label}</td><td>{fmtNumber(edge.transactions)}</td></tr>;
+          const node = data.nodes.find((item) => item.id === edge.target)
+            || data.nodes.find((item) => item.id === edge.source && item.kind !== 'customer');
+          if (!node) return null;
+          return <tr key={`${edge.source}-${edge.target}`}><td>{ENTITY_KINDS[node.kind] || node.kind}</td><td dir="ltr">{node.label}</td><td>{fmtNumber(edge.transactions)}</td></tr>;
         })}
       </tbody></table></div>
     </>
@@ -55,6 +77,7 @@ export default function Intelligence({ roles = [] }) {
   const [score, setScore] = useState(85);
   const [alertId, setAlertId] = useState('');
   const [days, setDays] = useState(30);
+  const [limit, setLimit] = useState(25);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
@@ -89,9 +112,12 @@ export default function Intelligence({ roles = [] }) {
         let parsed;
         try { parsed = JSON.parse(configuration); } catch { throw new Error('تنظیمات قانون باید JSON معتبر باشد.'); }
         data = await api.simulate({ rule_id: ruleId, configuration: parsed, days, limit: 100 });
-      } else if (tool === 'graph') data = await api.graph({ customer_id: customerId.trim(), days });
+      } else if (tool === 'graph') data = await api.network(customerId.trim(), days);
       else if (tool === 'screen') data = await api.screen({ name, national_id: nationalId, minimum_score: score });
       else if (tool === 'sla') data = await api.sla();
+      else if (tool === 'rating') data = await api.riskRating(customerId.trim());
+      else if (tool === 'prioritize') data = await api.prioritize(limit);
+      else if (tool === 'effectiveness') data = await api.ruleEffectiveness(days);
       else { await api.exportCase(alertId.trim()); data = { downloaded: true }; }
       setResult(data);
     } catch (err) { setError(err.message); }
@@ -118,7 +144,9 @@ export default function Intelligence({ roles = [] }) {
           <label>تنظیمات پیشنهادی (JSON)<textarea dir="ltr" rows={7} value={configuration} onChange={(e) => setConfiguration(e.target.value)} required /></label>
         </>}
         {tool === 'graph' && <label>شناسهٔ مشتری<input dir="ltr" required maxLength={100} value={customerId} onChange={(e) => setCustomerId(e.target.value)} /></label>}
-        {['graph', 'simulate'].includes(tool) && <label>بازهٔ بررسی<select value={days} onChange={(e) => setDays(Number(e.target.value))}><option value={7}>۷ روز</option><option value={30}>۳۰ روز</option><option value={90}>۹۰ روز</option></select></label>}
+        {tool === 'rating' && <><label>شناسهٔ مشتری<input dir="ltr" required maxLength={100} value={customerId} onChange={(e) => setCustomerId(e.target.value)} /></label><p className="muted">عوامل با وزن شفاف محاسبه می‌شوند و سطح دادرسی پیشنهادی را نشان می‌دهند؛ نتیجه تصمیم خودکار نیست.</p></>}
+        {tool === 'prioritize' && <label>تعداد پرونده‌های نمایش‌داده‌شده<input type="number" min={1} max={100} value={limit} onChange={(e) => setLimit(Number(e.target.value))} /></label>}
+        {['graph', 'simulate', 'effectiveness'].includes(tool) && <label>بازهٔ بررسی<select value={days} onChange={(e) => setDays(Number(e.target.value))}>{tool === 'effectiveness' && <option value={365}>۳۶۵ روز</option>}<option value={7}>۷ روز</option><option value={30}>۳۰ روز</option><option value={90}>۹۰ روز</option></select></label>}
         {tool === 'screen' && <>
           <div className="grid-2"><label>نام شخص یا نهاد<input maxLength={200} value={name} onChange={(e) => setName(e.target.value)} /></label><label>شناسهٔ ملی<input maxLength={50} value={nationalId} onChange={(e) => setNationalId(e.target.value)} /></label></div>
           <label>حداقل شباهت نام (۷۰ تا ۱۰۰)<input type="number" min={70} max={100} required value={score} onChange={(e) => setScore(Number(e.target.value))} /></label>
@@ -140,12 +168,57 @@ export default function Intelligence({ roles = [] }) {
       </>}
       {tool === 'graph' && <>
         <p>{fmtNumber(result.sampled_count)} از {fmtNumber(result.eligible_count)} تراکنش · ارتباط مشترک به‌تنهایی نشانهٔ تقلب نیست.</p>
+        {result.cluster_risk && <p className="notice warn">حداقل یک مشتری مرتبط با سطح ریسک بالا یا بحرانی در این شبکه وجود دارد.</p>}
         <RelationshipGraph data={result} />
         {!result.edges.length && <p className="muted">ارتباطی در این بازه پیدا نشد.</p>}
-        <h3>مشتریان دارای دستگاه یا پذیرندهٔ مشترک</h3>
-        {result.related_customers.map((peer) => <p key={peer.customer__customer_id}><b dir="ltr">{peer.customer__customer_id}</b> · {fmtNumber(peer.transactions)} تراکنش مرتبط</p>)}
-        {result.related_truncated && <p className="notice">فقط ۵۰ مشتری مرتبط اول نمایش داده می‌شود.</p>}
-        {!result.related_customers.length && <p className="muted">مشتری مرتبطی پیدا نشد.</p>}
+        <h3>مشتریان مرتبط، مرتب‌شده بر اساس ریسک</h3>
+        <div className="table-wrap"><table className="intelligence-table"><thead><tr><th>مشتری</th><th>سطح ریسک</th><th>تراکنش مشترک</th></tr></thead><tbody>
+          {(result.peers || result.related_customers?.map((peer) => ({ label: peer.customer__customer_id, risk_level: '', shared_transactions: peer.transactions })) || []).map((peer) => (
+            <tr key={peer.label}><td dir="ltr">{peer.label}</td><td>{LEVEL_LABELS[peer.risk_level] || '—'}</td><td>{fmtNumber(peer.shared_transactions ?? 0)}</td></tr>
+          ))}
+        </tbody></table></div>
+        {!(result.peers || result.related_customers || []).length && <p className="muted">مشتری مرتبطی پیدا نشد.</p>}
+        {result.truncated && <p className="notice">نتایج به نمونهٔ محدود و ۵۰ مشتری مرتبط اول محدود شده‌اند.</p>}
+      </>}
+      {tool === 'rating' && <>
+        <div className="stat-grid">
+          <div className="stat"><span>امتیاز</span><strong>{fmtScore(result.score)}</strong></div>
+          <div className={`stat ${['HIGH', 'CRITICAL'].includes(result.level) ? 'warn' : ''}`}><span>سطح</span><strong>{LEVEL_LABELS[result.level] || result.level}</strong></div>
+          <div className="stat"><span>دادرسی لازم</span><strong>{DUE_DILIGENCE_LABELS[result.due_diligence] || result.due_diligence}</strong></div>
+          <div className="stat"><span>سطح ذخیره‌شده</span><strong>{LEVEL_LABELS[result.stored_risk_level] || result.stored_risk_level}</strong></div>
+        </div>
+        <p>{riskRatingNarrative(result)}</p>
+        <ul className="bars">
+          {[...result.factors].sort((a, b) => b.contribution - a.contribution).map((factor) => (
+            <li key={factor.key}>
+              <span className="bar-label">{factor.label}</span>
+              <span className="bar-track"><span className="bar-fill sev-HIGH" style={{ width: `${factor.score}%` }} /></span>
+              <span className="bar-value">{fmtScore(factor.contribution)}</span>
+              <small className="muted">{factor.detail}</small>
+            </li>
+          ))}
+        </ul>
+        <p className="muted">{result.policy}</p>
+      </>}
+      {tool === 'prioritize' && <>
+        <p>مهلت {fmtNumber(result.sla_hours)} ساعت · {fmtNumber(result.evaluated)} پروندهٔ باز بررسی شد</p>
+        <div className="table-wrap"><table className="intelligence-table"><thead><tr><th>هشدار</th><th>شدت</th><th>اولویت</th><th>مهلت</th><th>مالک</th></tr></thead><tbody>
+          {result.results.map((row) => (
+            <tr key={row.alert_id}><td dir="ltr">{row.alert_id}</td><td>{LEVEL_LABELS[row.severity] || row.severity}</td><td>{fmtScore(row.priority)}</td><td>{row.sla_breached ? <span className="badge sev-CRITICAL">دیرکرد</span> : 'در مهلت'}</td><td dir={row.assigned_to ? 'ltr' : undefined}>{row.assigned_to || 'بدون مالک'}</td></tr>
+          ))}
+        </tbody></table></div>
+        {!result.results.length && <p className="muted">پروندهٔ بازی برای اولویت‌بندی وجود ندارد.</p>}
+        <p className="muted">{result.notice}</p>
+      </>}
+      {tool === 'effectiveness' && <>
+        <p>بازهٔ {fmtNumber(result.days)} روز · فقط قوانینی که هشدار یا تصمیم دارند معنا پیدا می‌کنند.</p>
+        <div className="table-wrap"><table className="intelligence-table"><thead><tr><th>قانون</th><th>هشدار</th><th>نرخ مثبت کاذب</th><th>هشدار در ماه</th><th>سیگنال</th></tr></thead><tbody>
+          {result.rules.map((row) => (
+            <tr key={row.rule_id}><td>{row.name}</td><td>{fmtNumber(row.alerts)}</td><td>{row.false_positive_rate === null ? '—' : `${fmtScore(row.false_positive_rate)}٪`}</td><td>{fmtScore(row.alerts_per_month)}</td><td><span className={`badge ${row.signal === 'review_threshold' ? 'sev-HIGH' : row.signal === 'effective' ? 'st-RESOLVED' : 'st-FALSE_POSITIVE'}`}>{SIGNAL_LABELS[row.signal] || row.signal}</span></td></tr>
+          ))}
+        </tbody></table></div>
+        {!result.rules.length && <p className="muted">قانونی برای تحلیل وجود ندارد.</p>}
+        <p className="muted">{result.notice}</p>
       </>}
       {tool === 'screen' && <>
         <p>{fmtNumber(result.screened_count)} مورد بررسی و {fmtNumber(result.match_count)} تطبیق احتمالی؛ تصمیم نهایی نیازمند بررسی انسانی است.</p>

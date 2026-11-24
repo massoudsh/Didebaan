@@ -27,6 +27,7 @@ from .services.transaction_monitor import get_transaction_monitor
 from .services.alert_generator import get_alert_generator
 from .services.report_generator import get_report_generator
 from .permissions import AlertPermission, CompliancePermission, ReadOnlyRolePermission, user_roles
+from .insights import build_narrative
 
 logger = logging.getLogger('aml')
 
@@ -382,6 +383,12 @@ class AlertViewSet(viewsets.ModelViewSet):
         return Response(AlertCommentSerializer(comment).data, status=status.HTTP_201_CREATED)
 
     
+    @action(detail=True, methods=['get'], url_path='summary')
+    def summary(self, request, alert_id=None):
+        """Investigation summary assembled from recorded case facts; no AI model involved."""
+        alert = self.get_object()
+        return Response(build_narrative(alert))
+
     @action(detail=False, methods=['get'])
     def statistics(self, request):
         """Get alert statistics"""

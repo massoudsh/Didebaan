@@ -24,6 +24,7 @@ beforeEach(() => {
   api.alerts = async () => ({ count: 2, results: alerts, next: null });
   api.comments = async () => [];
   api.relatedAlerts = async () => ({ results: [] });
+  api.alertSummary = async () => ({ narrative: 'پروندهٔ A1 خلاصه شد.', fact_count: 1, notice: 'بازبینی انسانی لازم است.' });
 });
 afterEach(() => {
   if (renderer) act(() => renderer.unmount());
@@ -76,4 +77,13 @@ test('debounced search clears bulk selection to prevent acting on hidden cases',
   });
   await act(async () => new Promise((resolve) => setTimeout(resolve, 450)));
   assert.equal(renderer.root.findAllByProps({ 'aria-label': 'عملیات گروهی' }).length, 0);
+});
+
+test('case drawer builds a summary only from recorded facts on demand', async () => {
+  await mount();
+  await openRow('A1');
+  assert.equal(JSON.stringify(renderer.toJSON()).includes('خلاصه شد'), false);
+  await act(async () => button('ساخت خلاصهٔ پرونده').props.onClick());
+  assert.ok(JSON.stringify(renderer.toJSON()).includes('خلاصه شد'));
+  assert.ok(button('بازسازی خلاصه'));
 });

@@ -23,6 +23,8 @@ export default function AlertDetail({ alert, currentUser, canAssign, canReview, 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [summary, setSummary] = useState(null);
+  const [summaryBusy, setSummaryBusy] = useState(false);
   const drawer = useRef(null);
   const noteField = useRef(null);
 
@@ -162,6 +164,28 @@ export default function AlertDetail({ alert, currentUser, canAssign, canReview, 
         <div className="drawer-body">
           {error && <p className="error" role="alert">{error}</p>}
           {notice && <p className="notice" role="status">{notice}</p>}
+
+          <section className="block-section">
+            <h3>خلاصهٔ پرونده برای بررسی</h3>
+            {summary ? (
+              <>
+                <p className="summary-text" style={{ whiteSpace: 'pre-line' }}>{summary.narrative}</p>
+                <p className="muted">{summary.notice}</p>
+              </>
+            ) : (
+              <p className="muted">خلاصه‌ای کوتاه از فیلدهای ثبت‌شدهٔ پرونده، بدون تحلیل خودکار، برای شروع بررسی.</p>
+            )}
+            <Button
+              variant="ghost"
+              loading={summaryBusy}
+              onClick={async () => {
+                setSummaryBusy(true);
+                try { setSummary(await api.alertSummary(id)); } catch (err) { setError(err.message); } finally { setSummaryBusy(false); }
+              }}
+            >
+              {summary ? 'بازسازی خلاصه' : 'ساخت خلاصهٔ پرونده'}
+            </Button>
+          </section>
 
           <div className="meta-grid">
             <div><span>شدت</span><Badge kind="sev" value={alert.severity} labels={SEVERITY_LABELS} /></div>

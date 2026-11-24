@@ -63,8 +63,8 @@ test('auditor sees graph, SLA and export, not compliance-only actions', async ()
 
 test('graph submits customer and range, renders edges, peers and truncation', async () => {
   let args;
-  api.graph = async (params) => {
-    args = params;
+  api.network = async (customerId, days) => {
+    args = { customer_id: customerId, days };
     return { sampled_count: 200, eligible_count: 300, truncated: true,
       nodes: [{ id: 'customer:C-1', kind: 'customer', label: 'C-1' }, { id: 'device:D-1', kind: 'device', label: 'D-1' }],
       edges: [{ source: 'customer:C-1', target: 'device:D-1', transactions: 2 }],
@@ -81,12 +81,12 @@ test('graph submits customer and range, renders edges, peers and truncation', as
 });
 
 test('graph errors are visible and successful empty result can be retried', async () => {
-  api.graph = async () => { throw new Error('Customer not found'); };
+  api.network = async () => { throw new Error('Customer not found'); };
   await mount();
   await changeInput(0, 'missing');
   await submit();
   assert.equal(text(renderer.root.findByProps({ role: 'alert' })), 'Customer not found');
-  api.graph = async () => ({ sampled_count: 0, eligible_count: 0, nodes: [], edges: [], related_customers: [] });
+  api.network = async () => ({ sampled_count: 0, eligible_count: 0, nodes: [], edges: [], peers: [] });
   await submit();
   assert.equal(renderer.root.findAllByProps({ role: 'alert' }).length, 0);
   assert.ok(JSON.stringify(renderer.toJSON()).includes('ارتباطی در این بازه پیدا نشد'));
@@ -144,12 +144,69 @@ test('SLA renders empty report and exports call the download API', async () => {
 
 test('busy state disables tool switching while a request is pending', async () => {
   let resolve;
-  api.graph = () => new Promise((done) => { resolve = done; });
+  api.network = () => new Promise((done) => { resolve = done; });
   await mount(['AUDITOR']);
   await changeInput(0, 'C-1');
   act(() => { renderer.root.findByType('form').props.onSubmit({ preventDefault() {} }); });
   assert.equal(button('مهلت رسیدگی').props.disabled, true);
   assert.equal(renderer.root.findByType('form').props['aria-busy'], true);
-  await act(async () => resolve({ sampled_count: 0, eligible_count: 0, nodes: [], edges: [], related_customers: [] }));
+  await act(async () => resolve({ sampled_count: 0, eligible_count: 0, nodes: [], edges: [], peers: [] }));
   assert.equal(button('مهلت رسیدگی').props.disabled, false);
+});
+
+test('risk rating tool renders weighted factors and a plain-language explanation', async () => {
+  let args;
+  api.riskRating = async (customerId) => {
+    args = customerId;
+    return {
+      score: 62.5, level: 'HIGH', stored_risk_level: 'MEDIUM', due_diligence: 'CDD',
+      factors: [
+        { key: 'pep', label: 'شخص در معرض خطر سیاسی (PEP)', score: 100, weight: 0.2, contribution: 20, detail: 'ثبت شده' },
+        { key: 'kyc', label: 'کامل‌بودن اطلاعات هویتی (KYC)', score: 50, weight: 0.15, contribution: 7.5, detail: 'سه فیلد' },
+      ],
+      policy: 'وزن‌دهی شفاف',
+    };
+  };
+  await mount(['AUDITOR']);
+  await act(async () => button('امتیاز ریسک مشتری').props.onClick());
+  await changeInput(0, ' C-1 ');
+  await submit();
+  assert.equal(args, 'C-1');
+  const view = JSON.stringify(renderer.toJSON());
+  assert.ok(view.includes('شناسایی مشتری (CDD)'));
+  assert.ok(view.includes('PEP'));
+  assert.ok(view.includes('بیشترین سهم'));
+});
+
+test('rule effectiveness lists outcome-based signals without changing rules', async () => {
+  let days;
+  api.ruleEffectiveness = async (value) => {
+    days = value;
+    return { days: 90, notice: 'هیچ قانونی خودکار تغییر نمی‌کند.', rules: [
+      { rule_id: 'r1', name: 'Amount', alerts: 40, false_positive_rate: 60, alerts_per_month: 13.3, signal: 'review_threshold' },
+    ] };
+  };
+  await mount(['AUDITOR']);
+  await act(async () => button('اثربخشی قوانین').props.onClick());
+  await submit();
+  assert.equal(days, 30);
+  const view = JSON.stringify(renderer.toJSON());
+  assert.ok(view.includes('بازبینی آستانه'));
+  assert.ok(view.includes('خودکار تغییر نمی‌کند'));
+});
+
+test('prioritization sends the limit and marks SLA-breached cases', async () => {
+  let limit;
+  api.prioritize = async (value) => {
+    limit = value;
+    return { sla_hours: 24, evaluated: 2, notice: 'پیشنهادی',
+      results: [{ alert_id: 'A-9', severity: 'CRITICAL', priority: 91.2, sla_breached: true, assigned_to: '' }] };
+  };
+  await mount(['AUDITOR']);
+  await act(async () => button('اولویت‌بندی هوشمند').props.onClick());
+  await submit();
+  assert.equal(limit, 25);
+  const view = JSON.stringify(renderer.toJSON());
+  assert.ok(view.includes('A-9'));
+  assert.ok(view.includes('دیرکرد'));
 });
