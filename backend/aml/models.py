@@ -52,6 +52,12 @@ class Customer(models.Model):
     # Politically Exposed Person flag (Issue #23)
     is_pep = models.BooleanField(default=False, verbose_name='شخص در معرض خطر سیاسی (PEP)')
 
+    # Risk-based periodic review (CDD/EDD refresh). Cadence is derived from
+    # current_risk_level; these fields only record when the last review happened.
+    last_reviewed_at = models.DateTimeField(null=True, blank=True, verbose_name='آخرین بازبینی دوره‌ای')
+    next_review_due = models.DateField(null=True, blank=True, db_index=True, verbose_name='موعد بازبینی بعدی')
+    review_notes = models.TextField(blank=True, verbose_name='یادداشت بازبینی')
+
     # Metadata
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

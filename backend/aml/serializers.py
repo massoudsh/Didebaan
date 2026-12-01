@@ -2,7 +2,7 @@
 DRF Serializers for AML models
 """
 from rest_framework import serializers
-from .models import Customer, Transaction, Alert, AlertComment, RiskScore, Rule, Report, AuditLog, Device, Merchant, WatchlistEntry
+from .models import Customer, Transaction, Alert, AlertComment, RiskScore, Rule, Report, ReportComment, AuditLog, Device, Merchant, WatchlistEntry
 
 
 class CustomerSerializer(serializers.ModelSerializer):
@@ -14,9 +14,11 @@ class CustomerSerializer(serializers.ModelSerializer):
             'id', 'customer_id', 'first_name', 'last_name', 'email', 'phone',
             'customer_type', 'date_of_birth', 'national_id', 'address',
             'city', 'province', 'country', 'registration_date', 'is_active',
-            'current_risk_level', 'risk_score', 'created_at', 'updated_at'
+            'current_risk_level', 'risk_score', 'is_pep',
+            'last_reviewed_at', 'next_review_due', 'review_notes',
+            'created_at', 'updated_at'
         ]
-        read_only_fields = ['id', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'created_at', 'updated_at', 'last_reviewed_at', 'next_review_due', 'review_notes']
 
 
 class DeviceSerializer(serializers.ModelSerializer):
@@ -133,6 +135,15 @@ class ReportSerializer(serializers.ModelSerializer):
             'period_start', 'period_end', 'created_at', 'updated_at'
         ]
         read_only_fields = ['id', 'report_id', 'created_at', 'updated_at']
+
+
+class ReportCommentSerializer(serializers.ModelSerializer):
+    """Serializer for ReportComment — report workflow history thread."""
+
+    class Meta:
+        model = ReportComment
+        fields = ['id', 'report', 'comment_type', 'previous_status', 'new_status', 'comment', 'author', 'created_at']
+        read_only_fields = fields
 
 
 class AuditLogSerializer(serializers.ModelSerializer):

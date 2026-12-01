@@ -183,6 +183,25 @@ export const api = {
   ruleEffectiveness: (days = 90) => request('/api/insights/rule-effectiveness/', { params: { days } }),
   prioritize: (limit = 25) => request('/api/insights/prioritize/', { params: { limit } }),
   alertSummary: (alertId) => request(`/api/alerts/${encodeURIComponent(alertId)}/summary/`),
+  reviews: (params) => request('/api/compliance/reviews/', { params }),
+  completeReview: (customerId, notes) =>
+    request(`/api/compliance/reviews/${encodeURIComponent(customerId)}/complete/`, { method: 'POST', body: { notes } }),
+  typologies: () => request('/api/compliance/typologies/'),
+  instantiateTypology: (key, body = {}) =>
+    request(`/api/compliance/typologies/${encodeURIComponent(key)}/instantiate/`, { method: 'POST', body }),
+  rescreen: (body) => request('/api/compliance/rescreen/', { method: 'POST', body }),
+  routing: (limit = 25) => request('/api/compliance/routing/', { params: { limit } }),
+  applyRouting: (body) => request('/api/compliance/routing/apply/', { method: 'POST', body }),
+  reports: (params) => request('/api/reports/', { params }),
+  reportComments: (reportId) => request(`/api/reports/${encodeURIComponent(reportId)}/comments/`),
+  addReportComment: (reportId, comment) =>
+    request(`/api/reports/${encodeURIComponent(reportId)}/comments/`, { method: 'POST', body: { comment } }),
+  approveReport: (reportId, comment = '') =>
+    request(`/api/reports/${encodeURIComponent(reportId)}/approve/`, { method: 'POST', body: { comment } }),
+  rejectReport: (reportId, comment) =>
+    request(`/api/reports/${encodeURIComponent(reportId)}/reject/`, { method: 'POST', body: { comment } }),
+  submitReport: (reportId, regulatory_body) =>
+    request(`/api/reports/${encodeURIComponent(reportId)}/submit/`, { method: 'POST', body: { regulatory_body } }),
   exportCase: (alert_id) => download('/api/intelligence/case-export/', { alert_id }, 'case-evidence.json'),
   alerts: (params) => request('/api/alerts/', { params }),
   transactions: (params) => request('/api/transactions/', { params }),

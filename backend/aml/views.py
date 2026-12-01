@@ -15,13 +15,14 @@ from django.db.models import Q
 from django.http import FileResponse, HttpResponse
 from django.shortcuts import render
 
-from .models import Customer, Transaction, Alert, AlertComment, RiskScore, Rule, Report, AuditLog, Device, Merchant, WatchlistEntry
+from .models import Customer, Transaction, Alert, AlertComment, RiskScore, Rule, Report, ReportComment, AuditLog, Device, Merchant, WatchlistEntry
 from .serializers import (
     CustomerSerializer, TransactionSerializer, AlertSerializer,
     RiskScoreSerializer, RuleSerializer, ReportSerializer, AuditLogSerializer,
     MonitorTransactionSerializer, ReviewAlertSerializer, GenerateReportSerializer,
     DeviceSerializer, MerchantSerializer, AlertCommentSerializer, AssignAlertSerializer,
-    BulkAssignAlertsSerializer, BulkReviewAlertsSerializer, WatchlistEntrySerializer
+    BulkAssignAlertsSerializer, BulkReviewAlertsSerializer, WatchlistEntrySerializer,
+    ReportCommentSerializer,
 )
 from .services.transaction_monitor import get_transaction_monitor
 from .services.alert_generator import get_alert_generator
@@ -806,15 +807,66 @@ class ReportViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_404_NOT_FOUND
             )
     
+    def _log_report(self, report, comment_type, author, comment='', previous=''):
+        return ReportComment.objects.create(
+            report=report, comment_type=comment_type, comment=comment, author=author,
+            previous_status=previous, new_status=report.status,
+        )
+
+    @action(detail=True, methods=['get', 'post'], url_path='comments')
+    def comments(self, request, report_id=None):
+        """Workflow history for a report; POST adds a free-form note."""
+        report = self.get_object()
+        if request.method == 'GET':
+            return Response(ReportCommentSerializer(report.comments.all(), many=True).data)
+        comment = (request.data.get('comment') or '').strip()
+        if not comment:
+            return Response({'error': 'comment is required'}, status=status.HTTP_400_BAD_REQUEST)
+        entry = self._log_report(report, 'COMMENT', request.user.get_username(), comment)
+        return Response(ReportCommentSerializer(entry).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['post'])
+    def approve(self, request, report_id=None):
+        """Draft or generated report becomes approved and ready for submission."""
+        report = self.get_object()
+        if report.status not in ('DRAFT', 'GENERATED'):
+            return Response({'error': 'Only draft or generated reports can be approved.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        previous = report.status
+        report.status = 'APPROVED'
+        report.save(update_fields=['status', 'updated_at'])
+        self._log_report(report, 'APPROVAL', request.user.get_username(),
+                         (request.data.get('comment') or '').strip(), previous)
+        return Response(ReportSerializer(report).data)
+
+    @action(detail=True, methods=['post'])
+    def reject(self, request, report_id=None):
+        """Return a report to draft with a required reason."""
+        report = self.get_object()
+        if report.status in ('SUBMITTED',):
+            return Response({'error': 'A submitted report cannot be rejected.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        reason = (request.data.get('comment') or '').strip()
+        if not reason:
+            return Response({'error': 'A rejection reason is required.'}, status=status.HTTP_400_BAD_REQUEST)
+        previous = report.status
+        report.status = 'DRAFT'
+        report.save(update_fields=['status', 'updated_at'])
+        self._log_report(report, 'REJECTION', request.user.get_username(), reason, previous)
+        return Response(ReportSerializer(report).data)
+
     @action(detail=True, methods=['post'])
     def submit(self, request, report_id=None):
-        """Submit report to regulatory body"""
+        """Submit an approved report; the transition is recorded in the history."""
         report = self.get_object()
-        regulatory_body = request.data.get('regulatory_body', '')
-        
-        report_generator = get_report_generator()
-        report = report_generator.submit_report(report, regulatory_body)
-        
+        if report.status != 'APPROVED':
+            return Response({'error': 'Approve the report before submitting it.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        regulatory_body = (request.data.get('regulatory_body') or '').strip()
+        previous = report.status
+        report = get_report_generator().submit_report(report, regulatory_body)
+        self._log_report(report, 'SUBMISSION', request.user.get_username(),
+                         f'ارسال به {report.regulatory_body or "مرجع ثبت‌نشده"}', previous)
         return Response(ReportSerializer(report).data)
 
 

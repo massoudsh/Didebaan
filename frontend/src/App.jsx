@@ -7,6 +7,7 @@ import Intelligence from './components/Intelligence.jsx';
 import EntityProfile from './components/entities/EntityProfile.jsx';
 import RuleCatalog from './components/rules/RuleCatalog.jsx';
 import CaseInbox from './components/cases/CaseInbox.jsx';
+import ComplianceHub from './components/ComplianceHub.jsx';
 import SearchBar from './components/SearchBar.jsx';
 import { IconButton } from './components/ui.jsx';
 
@@ -15,6 +16,7 @@ const TABS = [
   { id: 'alerts', label: 'صف عملیات', icon: '◈' },
   { id: 'cases', label: 'کارتابل پرونده‌ها', icon: '▤' },
   { id: 'intelligence', label: 'تحلیل و انطباق', icon: '◇' },
+  { id: 'compliance', label: 'انطباق و بازبینی', icon: '⚖' },
   { id: 'rules', label: 'قوانین و شفافیت', icon: '☰', hint: 'خواندنی برای همهٔ نقش‌ها' },
 ];
 
@@ -163,6 +165,7 @@ export default function App() {
           {tab === 'alerts' && <AlertQueue key={JSON.stringify(view)} initial={view} currentUser={user.username} roles={user.roles} onOpenEntity={(entity) => setView({ tab: 'entity', entity })} />}
           {tab === 'cases' && <CaseInbox key={JSON.stringify(view)} initial={view} currentUser={user.username} roles={user.roles} />}
           {tab === 'intelligence' && <Intelligence roles={user.roles} onOpenEntity={(entity) => setView({ tab: 'entity', entity })} />}
+          {tab === 'compliance' && <ComplianceHub roles={user.roles} />}
           {tab === 'rules' && <RuleCatalog roles={user.roles} />}
           {view.tab === 'entity' && <EntityProfile entity={view.entity} roles={user.roles} onBack={() => setView({ tab: 'cases' })} onOpenAlert={(alertId) => setView({ tab: 'cases', alertId })} />}
         </main>
