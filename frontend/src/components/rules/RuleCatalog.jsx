@@ -23,6 +23,20 @@ export const RULE_TYPES = {
 const STATUS_LABELS = { ACTIVE: 'فعال', INACTIVE: 'غیرفعال', DRAFT: 'پیش‌نویس' };
 const STATUS_TONE = { ACTIVE: 'ok', INACTIVE: 'muted', DRAFT: 'warn' };
 const SENSITIVE_KEYS = /secret|token|password|key|credential|pepper|salt/i;
+const THRESHOLD_FIELDS = [
+  ['amount_threshold', 'مبلغ هر تراکنش', 'ریال'],
+  ['daily_count_threshold', 'تعداد روزانهٔ تراکنش‌ها', 'تراکنش'],
+  ['daily_amount_threshold', 'مجموع مبلغ روزانه', 'ریال'],
+];
+
+export function thresholdCards(rule) {
+  if (rule.rule_type !== 'THRESHOLD') return [];
+  return THRESHOLD_FIELDS.flatMap(([key, label, unit]) => {
+    const value = rule.configuration?.[key];
+    const numeric = typeof value === 'number' || (typeof value === 'string' && value.trim() !== '');
+    return numeric && Number.isFinite(Number(value)) && Number(value) > 0 ? [{ key, label, unit, value }] : [];
+  });
+}
 
 export function describeRuleConfiguration(ruleType, configuration) {
   if (!configuration || typeof configuration !== 'object') return [];
@@ -128,6 +142,7 @@ export default function RuleCatalog({ roles = [] }) {
     }
   }
 
+  const thresholds = selected ? thresholdCards(selected) : [];
   return (
     <section>
       <div className="page-head">
@@ -162,7 +177,7 @@ export default function RuleCatalog({ roles = [] }) {
       {notice && <p className="notice" role="status">{notice}</p>}
       {error && <ErrorState message={error} onRetry={load} />}
 
-      <div className="grid-2" style={{ gridTemplateColumns: 'minmax(280px, 1fr) minmax(320px, 1.4fr)', alignItems: 'start' }}>
+      <div className="grid-2 rule-layout">
         <div className="card" style={{ overflow: 'hidden' }}>
           {loading && !rules.length ? <TableSkeleton rows={5} columns={3} /> : rules.length === 0 ? (
             <EmptyState title="قانونی مطابق فیلتر نیست">با تغییر نوع یا وضعیت دوباره بررسی کنید.</EmptyState>
@@ -201,6 +216,11 @@ export default function RuleCatalog({ roles = [] }) {
               </div>
               {selected.description && <p className="muted">{selected.description}</p>}
 
+              {thresholds.length > 0 && <section className="block-section recorded-evidence" aria-label="آستانه‌های ثبت‌شده">
+                <h3>آستانه‌های ثبت‌شده</h3>
+                <p className="muted">این قانون در صورت رسیدن مقدار به حد ثبت‌شده یا عبور از آن فعال می‌شود.</p>
+                <div className="evidence-values">{thresholds.map(({ key, label, value, unit }) => <div key={key}><small>{label}</small><strong>{fmtNumber(value)} {unit}</strong></div>)}</div>
+              </section>}
               <h3>پارامترهای فعلی</h3>
               <div className="table-wrap">
                 <table className="intelligence-table">

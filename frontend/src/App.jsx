@@ -9,18 +9,20 @@ import RuleCatalog from './components/rules/RuleCatalog.jsx';
 import CaseInbox from './components/cases/CaseInbox.jsx';
 import ComplianceHub from './components/ComplianceHub.jsx';
 import SearchBar from './components/SearchBar.jsx';
+import Preview from './components/Preview.jsx';
+import Icon from './components/ConsoleIcon.jsx';
 import { IconButton } from './components/ui.jsx';
 
 const TABS = [
-  { id: 'dashboard', label: 'مرکز فرماندهی', icon: '⌂' },
-  { id: 'alerts', label: 'صف عملیات', icon: '◈' },
-  { id: 'cases', label: 'کارتابل پرونده‌ها', icon: '▤' },
-  { id: 'intelligence', label: 'تحلیل و انطباق', icon: '◇' },
-  { id: 'compliance', label: 'انطباق و بازبینی', icon: '⚖' },
-  { id: 'rules', label: 'قوانین و شفافیت', icon: '☰', hint: 'خواندنی برای همهٔ نقش‌ها' },
+  { id: 'dashboard', label: 'مرکز فرماندهی', icon: 'grid' },
+  { id: 'alerts', label: 'صف عملیات', icon: 'bell' },
+  { id: 'cases', label: 'کارتابل پرونده‌ها', icon: 'folder' },
+  { id: 'intelligence', label: 'تحلیل و انطباق', icon: 'activity' },
+  { id: 'compliance', label: 'انطباق و بازبینی', icon: 'shield' },
+  { id: 'rules', label: 'قوانین و شفافیت', icon: 'sliders', hint: 'خواندنی برای همهٔ نقش‌ها' },
 ];
 
-const ENTITY_TAB = { id: 'entity', label: 'پروفایل موجودیت', icon: '◎' };
+const ENTITY_TAB = { id: 'entity', label: 'پروفایل موجودیت', icon: 'network' };
 
 const ROLE_LABELS = {
   AUDITOR: 'ممیز',
@@ -39,20 +41,33 @@ function readTheme() {
 }
 
 export default function App() {
-  const [user, setUser] = useState(
-    auth.token ? { username: auth.user, roles: auth.roles } : null,
-  );
-  const [view, setView] = useState({ tab: 'alerts' });
+  const [preview, setPreview] = useState(() => globalThis.location?.hash === '#demo');
   const [theme, setTheme] = useState(readTheme);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [status, setStatus] = useState('checking');
-  const [critical, setCritical] = useState(null);
-  const contentRef = useRef(null);
+
+  useEffect(() => {
+    const sync = () => setPreview(globalThis.location?.hash === '#demo');
+    globalThis.addEventListener('hashchange', sync);
+    return () => globalThis.removeEventListener('hashchange', sync);
+  }, []);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('didebaan.theme', theme);
   }, [theme]);
+
+  const toggleTheme = () => setTheme((current) => current === 'light' ? 'dark' : 'light');
+  return preview ? <Preview theme={theme} toggleTheme={toggleTheme} /> : <LiveApp theme={theme} toggleTheme={toggleTheme} />;
+}
+
+function LiveApp({ theme, toggleTheme }) {
+  const [user, setUser] = useState(
+    auth.token ? { username: auth.user, roles: auth.roles } : null,
+  );
+  const [view, setView] = useState({ tab: 'dashboard' });
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [status, setStatus] = useState('checking');
+  const [critical, setCritical] = useState(null);
+  const contentRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -109,11 +124,11 @@ export default function App() {
 
   return (
     <div className="shell">
-      <a className="skip-link" href="#main-content">پرش به محتوای اصلی</a>
+      <a className="skip-link" href="#main-content" onClick={(event) => { event.preventDefault(); contentRef.current?.focus(); }}>پرش به محتوای اصلی</a>
       <header className="topbar">
-        <IconButton label={menuOpen ? 'بستن منوی ناوبری' : 'باز کردن منوی ناوبری'} className="menu-toggle" aria-expanded={menuOpen} aria-controls="main-sidebar" onClick={() => setMenuOpen((open) => !open)}>☰</IconButton>
+        <IconButton label={menuOpen ? 'بستن منوی ناوبری' : 'باز کردن منوی ناوبری'} className="menu-toggle" aria-expanded={menuOpen} aria-controls="main-sidebar" onClick={() => setMenuOpen((open) => !open)}><Icon name="menu" /></IconButton>
         <div className="brand">
-          <span className="brand-mark" aria-hidden="true">د</span>
+          <span className="brand-mark"><Icon name="shield" /></span>
           <div>
             <h1>دیده‌بان</h1>
             <p>اتاق عملیات ریسک ایران</p>
@@ -129,8 +144,8 @@ export default function App() {
           <button className="btn ghost" onClick={() => setView({ tab: 'alerts', filter: { severity: 'CRITICAL', status: 'OPEN' } })} aria-label={critical ? `${critical} هشدار بحرانی باز` : 'هشدارهای بحرانی'}>
             <span aria-hidden="true">⚠</span> {critical === null ? 'بحرانی' : `${critical} بحرانی`}
           </button>
-          <button className="btn ghost" onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} aria-label={theme === 'light' ? 'فعال‌سازی حالت تیره' : 'فعال‌سازی حالت روشن'}>
-            {theme === 'light' ? '☾' : '☀'}
+          <button className="btn ghost" onClick={toggleTheme} aria-label={theme === 'light' ? 'فعال‌سازی حالت تیره' : 'فعال‌سازی حالت روشن'}>
+            <Icon name={theme === 'light' ? 'moon' : 'sun'} size={18} />
           </button>
           <div className="user-menu">
             <span className="user-chip" dir="ltr">{user.username}</span>
@@ -150,18 +165,18 @@ export default function App() {
                 aria-current={view.tab === item.id ? 'page' : undefined}
                 onClick={() => setView({ tab: item.id })}
               >
-                <span className="side-icon" aria-hidden="true">{item.icon}</span>{item.label}
+                <span className="side-icon" aria-hidden="true"><Icon name={item.icon} size={18} /></span>{item.label}
               </button>
             ))}
           </nav>
           <div className="sidebar-footer">
-            <span className="eyebrow">بازار هدف</span>
-            <strong>ایران · ریال</strong>
-            <small>قوانین CTR، PEP و تحریم</small>
+            <strong>فضای عملیاتی</strong>
+            <small>داده‌ها و تنظیمات سامانه</small>
+            <a href="#demo">نمایش دموی ساختگی <Icon name="arrow" size={15} /></a>
           </div>
         </aside>
         <main className="content" id="main-content" ref={contentRef} tabIndex={-1}>
-          {tab === 'dashboard' && <Dashboard onOpenQueue={(filter) => setView({ tab: 'alerts', filter })} onOpenEntity={(entity) => setView({ tab: 'entity', entity })} />}
+          {tab === 'dashboard' && <Dashboard onOpenQueue={(filter) => setView({ tab: 'alerts', filter })} onOpenAlert={(alertId) => setView({ tab: 'alerts', alertId })} />}
           {tab === 'alerts' && <AlertQueue key={JSON.stringify(view)} initial={view} currentUser={user.username} roles={user.roles} onOpenEntity={(entity) => setView({ tab: 'entity', entity })} />}
           {tab === 'cases' && <CaseInbox key={JSON.stringify(view)} initial={view} currentUser={user.username} roles={user.roles} />}
           {tab === 'intelligence' && <Intelligence roles={user.roles} onOpenEntity={(entity) => setView({ tab: 'entity', entity })} />}

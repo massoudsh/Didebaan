@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { login } from '../api.js';
+import Icon from './ConsoleIcon.jsx';
+import { auth, login } from '../api.js';
 
 export default function Login({ onLogin }) {
   const [username, setUsername] = useState('');
@@ -13,7 +14,7 @@ export default function Login({ onLogin }) {
     setError('');
     try {
       await login(username.trim(), password);
-      onLogin(username.trim());
+      onLogin({ username: auth.user, roles: auth.roles });
     } catch (err) {
       setError(err.status === 400 ? 'نام کاربری یا گذرواژه نادرست است.' : err.message);
     } finally {
@@ -23,9 +24,20 @@ export default function Login({ onLogin }) {
 
   return (
     <div className="login-wrap">
-      <form className="login-card" onSubmit={submit}>
-        <span className="brand-mark large" aria-hidden="true">د</span>
-        <h1>ورود به دیده‌بان</h1>
+      <div className="login-layout">
+        <section className="login-intro">
+          <span className="brand-mark large"><Icon name="shield" size={28} /></span>
+          <p className="hero-label">دیده‌بان · اتاق عملیات ریسک</p>
+          <h1>از سیگنال تا تصمیم</h1>
+          <p>هشدارهای تقلب و پول‌شویی را اولویت‌بندی کنید و دلیل هر تصمیم را ثبت کنید.</p>
+          <ul className="login-features">
+            <li><Icon name="bell" /> صف هشدارها و شواهد هر رخداد</li>
+            <li><Icon name="sliders" /> قوانین تشخیص و آزمایش آستانه‌ها</li>
+            <li><Icon name="folder" /> کارتابل رسیدگی و تاریخچهٔ تصمیم‌ها</li>
+          </ul>
+        </section>
+        <form className="login-card" onSubmit={submit}>
+        <h2>ورود به فضای عملیاتی</h2>
         <p className="muted">مرکز بررسی هشدارهای تقلب و انطباق</p>
         <label>
           نام کاربری
@@ -37,7 +49,12 @@ export default function Login({ onLogin }) {
         </label>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn primary" disabled={busy}>{busy ? 'در حال ورود…' : 'ورود'}</button>
-      </form>
+        <div className="login-demo">
+          <a className="btn" href="#demo">مشاهدهٔ دموی تعاملی <Icon name="arrow" size={17} /></a>
+          <small className="muted">بدون ورود · فقط با داده‌های ساختگی</small>
+        </div>
+        </form>
+      </div>
     </div>
   );
 }

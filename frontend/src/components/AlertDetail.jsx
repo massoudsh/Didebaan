@@ -157,6 +157,7 @@ export default function AlertDetail({ alert, currentUser, canAssign, canReview, 
           <div>
             <h2 id="alert-detail-title" dir="ltr" className="mono">{id}</h2>
             <p>{alert.title}</p>
+            <div className="row-gap"><Badge kind="sev" value={alert.severity} labels={SEVERITY_LABELS} /><Badge kind="st" value={alert.status} labels={STATUS_LABELS} /></div>
           </div>
           <IconButton label="بستن" onClick={onClose}>✕</IconButton>
         </header>
@@ -164,6 +165,21 @@ export default function AlertDetail({ alert, currentUser, canAssign, canReview, 
         <div className="drawer-body">
           {error && <p className="error" role="alert">{error}</p>}
           {notice && <p className="notice" role="status">{notice}</p>}
+
+          {explanation.length > 0 && (
+            <section className="block-section recorded-evidence">
+              <h3>چرا این هشدار ثبت شد؟</h3>
+              <ul className="explain">
+                {explanation.map((item, index) => (
+                  <li key={index}>
+                    <strong>{item.rule_name || 'قانون'}</strong>
+                    <span>{item.reason}</span>
+                    {item.weight !== undefined && <em>وزن قانون: {fmtScore(item.weight)}</em>}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           <section className="block-section">
             <h3>خلاصهٔ پرونده برای بررسی</h3>
@@ -188,8 +204,6 @@ export default function AlertDetail({ alert, currentUser, canAssign, canReview, 
           </section>
 
           <div className="meta-grid">
-            <div><span>شدت</span><Badge kind="sev" value={alert.severity} labels={SEVERITY_LABELS} /></div>
-            <div><span>وضعیت</span><Badge kind="st" value={alert.status} labels={STATUS_LABELS} /></div>
             <div><span>امتیاز ریسک</span><strong>{fmtScore(alert.risk_score)}</strong></div>
             <div><span>زمان ثبت</span><strong>{fmtDate(alert.created_at)}</strong></div>
             <div>
@@ -220,21 +234,6 @@ export default function AlertDetail({ alert, currentUser, canAssign, canReview, 
               {device && (device.is_emulator || device.is_rooted) && (
                 <InlineNotice tone="warn">نشانهٔ دستگاه مشکوک: {device.is_emulator ? 'شبیه‌ساز' : ''}{device.is_emulator && device.is_rooted ? ' · ' : ''}{device.is_rooted ? 'دستکاری‌شده' : ''}. این تنها یک سرنخ است، نه اثبات تقلب.</InlineNotice>
               )}
-            </section>
-          )}
-
-          {explanation.length > 0 && (
-            <section className="block-section">
-              <h3>چرا این هشدار ثبت شد؟</h3>
-              <ul className="explain">
-                {explanation.map((item, index) => (
-                  <li key={index}>
-                    <strong>{item.rule_name || 'قانون'}</strong>
-                    <span>{item.reason}</span>
-                    {item.weight !== undefined && <em>وزن قانون: {fmtScore(item.weight)}</em>}
-                  </li>
-                ))}
-              </ul>
             </section>
           )}
 

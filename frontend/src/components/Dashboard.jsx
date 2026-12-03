@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { fmtNumber, fmtScore, SEVERITY_LABELS, STATUS_LABELS } from '../format.js';
-import { DataTable, EmptyState, ErrorState, TableSkeleton } from './ui.jsx';
+import { Badge, DataTable, EmptyState, ErrorState, TableSkeleton } from './ui.jsx';
 
-const LEVELS = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
+const LEVELS = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'];
 
 function Bars({ data, labels, colorPrefix }) {
   const max = Math.max(1, ...Object.values(data));
@@ -28,7 +28,7 @@ export function outcomeRate(stats) {
   return reviewed ? { rate: Math.round((falsePositive / reviewed) * 100), reviewed } : null;
 }
 
-export default function Dashboard({ onOpenQueue, onOpenEntity }) {
+export default function Dashboard({ onOpenQueue, onOpenAlert }) {
   const [days, setDays] = useState(30);
   const [state, setState] = useState({ loading: true });
   const [oldest, setOldest] = useState(null);
@@ -53,8 +53,6 @@ export default function Dashboard({ onOpenQueue, onOpenEntity }) {
   if (state.error) return <ErrorState message={state.error} />;
 
   const { stats, open } = state;
-  const unresolved = stats.by_status.OPEN + stats.by_status.UNDER_REVIEW + stats.by_status.ESCALATED;
-  const inProgress = stats.by_status.UNDER_REVIEW + stats.by_status.ESCALATED;
   const outcome = outcomeRate(stats);
 
   return (
@@ -62,8 +60,8 @@ export default function Dashboard({ onOpenQueue, onOpenEntity }) {
       <div className="hero-banner">
         <div>
           <span className="eyebrow accent">اتاق عملیات · پایش لحظه‌ای</span>
-          <h2>از تراکنش مشکوک تا تصمیم قابل دفاع</h2>
-          <p>یک نمای واحد برای کشف تقلب، انطباق ایرانی و رسیدگی سریع به پرونده‌ها.</p>
+          <h2>مرکز فرماندهی ریسک</h2>
+          <p>هشدارهای بحرانی را پیدا کنید و رسیدگی به پرونده‌ها را اولویت‌بندی کنید.</p>
         </div>
         <button className="btn primary" onClick={() => onOpenQueue()}>باز کردن صف عملیات</button>
       </div>
@@ -89,11 +87,11 @@ export default function Dashboard({ onOpenQueue, onOpenEntity }) {
         <button className="kpi alert" onClick={() => onOpenQueue({ severity: 'CRITICAL', status: 'OPEN' })}>
           <span>هشدارهای بحرانی باز</span><strong>{fmtNumber(open.CRITICAL)}</strong><small>اولویت بالاترین رسیدگی</small>
         </button>
-        <button className="kpi warn" onClick={() => onOpenQueue({ status: 'OPEN' })}>
-          <span>در انتظار تصمیم</span><strong>{fmtNumber(unresolved)}</strong><small>باز، در بررسی یا ارتقایافته</small>
+        <button className="kpi warn" onClick={() => onOpenQueue({ status: 'ESCALATED' })}>
+          <span>ارجاع سطح بالا</span><strong>{fmtNumber(stats.by_status.ESCALATED)}</strong><small>پرونده‌های ارجاع‌شده در بازه</small>
         </button>
         <button className="kpi" onClick={() => onOpenQueue({ status: 'UNDER_REVIEW' })}>
-          <span>پرونده‌های در جریان</span><strong>{fmtNumber(inProgress)}</strong><small>در بررسی و ارتقایافته</small>
+          <span>در حال بررسی</span><strong>{fmtNumber(stats.by_status.UNDER_REVIEW)}</strong><small>پرونده‌های در حال بررسی در بازه</small>
         </button>
         <button className="kpi" onClick={() => onOpenQueue({ status: 'RESOLVED' })}>
           <span>حل‌شده (بازه)</span><strong>{fmtNumber(stats.by_status.RESOLVED)}</strong><small>تصمیم نهایی ثبت‌شده</small>
@@ -113,17 +111,17 @@ export default function Dashboard({ onOpenQueue, onOpenEntity }) {
           <Bars data={stats.by_status} labels={STATUS_LABELS} colorPrefix="st" />
         </div>
         <div className="card panel">
-          <div className="panel-head"><h3>قدیمی‌ترین پرونده‌های باز</h3><button className="btn ghost" onClick={() => onOpenQueue({ ordering: 'created_at' })}>نمایش همه</button></div>
+          <div className="panel-head"><h3>قدیمی‌ترین هشدارهای باز به تفکیک شدت</h3><button className="btn ghost" onClick={() => onOpenQueue({ ordering: 'created_at' })}>نمایش همه</button></div>
           {oldest === null ? <p className="muted">در حال بارگذاری…</p> : <DataTable
             columns={[
               { key: 'alert_id', header: 'شناسه', render: (alert) => <span className="mono">{alert.alert_id}</span> },
-              { key: 'bucket', header: 'شدت', render: (alert) => SEVERITY_LABELS[alert.bucket] },
+              { key: 'bucket', header: 'شدت', render: (alert) => <Badge kind="sev" value={alert.bucket} labels={SEVERITY_LABELS} /> },
               { key: 'customer', header: 'مشتری', render: (alert) => alert.customer_detail?.customer_id || '—' },
             ]}
             rows={oldest}
             rowKey={(alert) => alert.alert_id}
             empty="هشدار باز توسط این بخش دریافت نشد."
-            onRowClick={(alert) => onOpenQueue({ severity: alert.bucket, status: 'OPEN' })}
+            onRowClick={(alert) => onOpenAlert(alert.alert_id)}
           />}
         </div>
         <div className="card compliance-card panel">
@@ -133,13 +131,13 @@ export default function Dashboard({ onOpenQueue, onOpenEntity }) {
           <div className="compliance-tags"><span>ریال IRR</span><span>CTR</span><span>PEP</span><span>FATF</span></div>
           <div className="row-gap">
             <button className="btn" onClick={() => onOpenQueue()}>مشاهدهٔ پرونده‌ها</button>
-            <button className="btn ghost" onClick={() => onOpenEntity({ kind: 'customer', id: 'DEMO-C1', label: 'DEMO-C1' })}>نمونهٔ پروفایل مشتری</button>
+            <a className="btn ghost" href="#demo">نمایش دموی ساختگی</a>
           </div>
           <p className="muted" style={{ marginTop: '.8rem' }}>داده‌های نمونه و فهرست‌های کشور، معیار حقوقی تأییدشده نیستند؛ نرخ‌ها به بازبینی انسانی وابسته‌اند.</p>
         </div>
       </div>
 
-      {!stats.total && <EmptyState title="در این بازه هشداری ثبت نشده">دادهٔ نمونه را با seed_demo بسازید یا بازه را گسترش دهید.</EmptyState>}
+      {!stats.total && <EmptyState title="در این بازه هشداری ثبت نشده">بازه را گسترش دهید یا برای تمرین، دموی ساختگی را باز کنید.</EmptyState>}
     </section>
   );
 }
