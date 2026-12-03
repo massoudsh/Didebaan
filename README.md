@@ -159,6 +159,35 @@ docker compose exec backend python manage.py test aml
 
 معادل کوتاه‌تر با Make: `make docker-up`، `make docker-seed`، `make docker-admin`، `make docker-logs SERVICE=worker` و `make docker-reset`.
 
+### عیب‌یابی رایج
+
+**`Bind for 0.0.0.0:8080 failed: port is already allocated`**
+
+پورت ۸۰۸۰ روی میزبان توسط برنامهٔ دیگری گرفته شده است. سرویس‌های دیگر (پایگاه‌داده، Redis، API) سالم بالا می‌آیند و فقط کنسول بالا نمی‌آید؛ `beat` هم چون `up` نیمه‌کاره متوقف شده، اجرا نشده است.
+
+```bash
+# ببینید چه چیزی پورت را گرفته است
+ss -ltnp 'sport = :8080'      # یا: lsof -i :8080
+
+# راه ساده: پورت کنسول را در .env عوض کنید
+sed -i 's/^FRONTEND_PORT=.*/FRONTEND_PORT=8090/' .env
+docker compose up -d          # نیازی به rebuild نیست
+```
+
+بعد از تغییر پورت، کنسول روی `http://localhost:8090` باز می‌شود. کنسول از همان میزبان nginx و به‌صورت هم‌مبدأ با API کار می‌کند، پس تغییر پورت روی آن اثری ندارد؛ فقط اگر از مبدأ دیگری مستقیماً به API درخواست می‌زنید، `CORS_ALLOWED_ORIGINS` را در `.env` به‌روزرسانی کنید.
+
+**یک سرویس بالا نیامد**
+
+```bash
+make docker-doctor                     # وضعیت کانتینرها و پورت‌های میزبان
+docker compose logs --tail=80 backend  # علت دقیق خطا
+docker compose ps -a                   # کانتینرهای متوقف‌شده هم دیده شوند
+```
+
+**تغییرات کد در کانتینر دیده نمی‌شود**
+
+ایمیج‌ها کد را در زمان build کپی می‌کنند؛ پس از تغییر کد یا تنظیمات، دوباره `docker compose up -d --build` اجرا کنید. برای تغییر فقط متغیرهای `.env`، `docker compose up -d` کافی است.
+
 ### نکته‌های تولید
 
 - `DJANGO_ENV=production`، `SECRET_KEY` واقعی و `DB_PASSWORD` غیرپیش‌فرض الزامی است.

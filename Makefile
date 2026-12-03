@@ -6,11 +6,11 @@ MANAGE = cd backend && $(PYTHON) manage.py
 VENV = backend/venv
 VENV_BIN = $(VENV)/bin
 
-.PHONY: help venv install migrate run run-prod test shell createsuperuser collectstatic create-sample-rules check docker-build docker-up docker-down docker-stop docker-restart docker-ps docker-logs docker-seed docker-admin docker-migrate docker-test docker-reset
+.PHONY: help venv install migrate run run-prod test shell createsuperuser collectstatic create-sample-rules check docker-build docker-up docker-down docker-stop docker-restart docker-ps docker-logs docker-doctor docker-seed docker-admin docker-migrate docker-test docker-reset
 
 help:
 	@echo "Didebaan AML — targets: venv, install, migrate, run, run-prod, test, shell, createsuperuser, collectstatic, create-sample-rules"
-	@echo "Docker — targets: docker-build, docker-up, docker-down, docker-stop, docker-restart, docker-ps, docker-logs SERVICE=..., docker-seed, docker-admin, docker-migrate, docker-test, docker-reset"
+	@echo "Docker — targets: docker-build, docker-up, docker-down, docker-stop, docker-restart, docker-ps, docker-logs SERVICE=..., docker-doctor, docker-seed, docker-admin, docker-migrate, docker-test, docker-reset"
 
 venv:
 	$(PYTHON) -m venv $(VENV)
@@ -81,6 +81,13 @@ docker-migrate:
 
 docker-test:
 	$(COMPOSE) run --rm -e RUN_MIGRATIONS=0 backend python manage.py test aml
+
+docker-doctor:
+	@$(COMPOSE) ps
+	@echo "--- listeners on host ports 8080 / 8000 ---"
+	@if command -v ss >/dev/null 2>&1; then ss -ltnp 2>/dev/null | grep -E ':(8080|8000)[[:space:]]' || echo "ports 8080 and 8000 look free"; else echo "ss not available; check ports manually"; fi
+	@echo "--- resolved frontend port ---"
+	@grep -E '^FRONTEND_PORT=' .env 2>/dev/null || echo "FRONTEND_PORT not set in .env (default 8080)"
 
 docker-reset:
 	$(COMPOSE) down -v
