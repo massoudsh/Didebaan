@@ -34,8 +34,8 @@ USER aml
 
 EXPOSE 8000
 
-HEALTHCHECK --interval=15s --timeout=5s --start-period=40s --retries=5 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health/', timeout=4)" || exit 1
+# The healthcheck lives on the `backend` service in docker-compose.yml, not here:
+# this image also runs Celery worker/beat, which never listen on port 8000.
 
 ENTRYPOINT ["backend-entrypoint.sh"]
 CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--timeout", "120", "--access-logfile", "-", "--error-logfile", "-"]

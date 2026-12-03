@@ -80,6 +80,12 @@ services:
     volumes:
       - backend_logs:/app/logs
       - static_data:/app/staticfiles
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health/', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      start_period: 40s
+      retries: 5
     depends_on:
       db:
         condition: service_healthy
@@ -98,6 +104,12 @@ services:
       COLLECT_STATIC: "0"
     volumes:
       - backend_logs:/app/logs
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A config inspect ping --timeout 10 | grep -q pong"]
+      interval: 30s
+      timeout: 15s
+      start_period: 30s
+      retries: 3
     depends_on:
       backend:
         condition: service_healthy
