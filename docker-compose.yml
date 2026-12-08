@@ -36,6 +36,8 @@ x-api-image: &api-image
   build:
     context: .
     dockerfile: Dockerfile
+    args:
+      OFFLINE: ${OFFLINE:-auto}
 
 services:
   db:
@@ -144,6 +146,7 @@ services:
       args:
         VITE_API_BASE: ""
         VITE_ENVIRONMENT: ${VITE_ENVIRONMENT:-production}
+        OFFLINE: ${OFFLINE:-auto}
     restart: unless-stopped
     ports:
       - "${FRONTEND_PORT:-8080}:80"

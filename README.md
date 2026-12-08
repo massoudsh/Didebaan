@@ -167,6 +167,38 @@ docker compose exec backend python manage.py test aml
 
 معادل کوتاه‌تر با Make: `make docker-up`، `make docker-seed`، `make docker-admin`، `make docker-logs SERVICE=worker` و `make docker-reset`.
 
+### اجرای آفلاین (بدون اینترنت)
+
+وابستگی‌های build داخل مخزن نگهداری می‌شوند تا ساخت ایمیج به PyPI و npm نیاز نداشته باشد:
+
+- `docker/offline/wheelhouse/` — چرخ‌های Python برای CPython 3.11 روی لینوکس x86_64 (همان تصویر `python:3.11-slim`).
+- `frontend/offline/npm-cache/` — کش کامل npm مطابق `package-lock.json`.
+
+Dockerfileها به‌صورت خودکار اگر این پوشه‌ها موجود و معماری `x86_64` باشد، آفلاین نصب می‌کنند؛ وگرنه به رجیستری برمی‌گردند. برای اجبار به نصب آنلاین `OFFLINE=0` بدهید (مثلاً روی Apple Silicon).
+
+**ساخت بدون اینترنت روی همین ماشین:**
+
+```bash
+docker compose build          # یا: make docker-offline-build
+docker compose up -d          # یا: make docker-offline-up
+```
+
+**انتقال به ماشینی که Docker Hub را هم ندارد:** یک‌بار روی ماشین متصل، ایمیج‌های پایه و اپلیکیشن را بسازید و در یک فایل جمع کنید:
+
+```bash
+make docker-offline-bundle    # خروجی: dist/didebaan-offline-images.tar + sha256
+```
+
+فایل را به ماشین آفلاین ببرید، سپس:
+
+```bash
+sha256sum -c didebaan-offline-images.tar.sha256
+make docker-offline-load OFFLINE_TAR=didebaan-offline-images.tar
+make docker-offline-up
+```
+
+فایل باندل داخل Git نیست (حجم زیاد)؛ در صورت نیاز آن را جداگانه منتقل کنید. برای بازسازی چرخ‌ها و کش npm پس از تغییر requirements یا lockfile، روی ماشین متصل `make docker-offline-vendor` را اجرا و نتیجه را commit کنید. در حالت آفلاین، Compose هرگز تلاش نمی‌کند ایمیجی را pull کند؛ اگر ایمیجی نبود، خطای روشن می‌دهد.
+
 ### عیب‌یابی رایج
 
 **`Bind for 0.0.0.0:8080 failed: port is already allocated`**

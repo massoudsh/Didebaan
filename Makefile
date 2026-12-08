@@ -6,11 +6,12 @@ MANAGE = cd backend && $(PYTHON) manage.py
 VENV = backend/venv
 VENV_BIN = $(VENV)/bin
 
-.PHONY: help venv install migrate run run-prod test shell createsuperuser collectstatic create-sample-rules check docker-build docker-up docker-down docker-stop docker-restart docker-ps docker-logs docker-doctor docker-seed docker-admin docker-migrate docker-test docker-reset
+.PHONY: help venv install migrate run run-prod test shell createsuperuser collectstatic create-sample-rules check docker-build docker-up docker-down docker-stop docker-restart docker-ps docker-logs docker-doctor docker-seed docker-admin docker-migrate docker-test docker-reset docker-offline-vendor docker-offline-build docker-offline-bundle docker-offline-load docker-offline-up docker-offline-verify
 
 help:
 	@echo "Didebaan AML — targets: venv, install, migrate, run, run-prod, test, shell, createsuperuser, collectstatic, create-sample-rules"
 	@echo "Docker — targets: docker-build, docker-up, docker-down, docker-stop, docker-restart, docker-ps, docker-logs SERVICE=..., docker-doctor, docker-seed, docker-admin, docker-migrate, docker-test, docker-reset"
+	@echo "Offline — targets: docker-offline-vendor, docker-offline-build, docker-offline-bundle, docker-offline-load, docker-offline-up, docker-offline-verify"
 
 venv:
 	$(PYTHON) -m venv $(VENV)
@@ -91,6 +92,30 @@ docker-doctor:
 
 docker-reset:
 	$(COMPOSE) down -v
+
+# Offline stack — builds and runs without any registry, PyPI or npm access.
+# The vendored wheelhouse and npm cache are committed; the image bundle is not.
+OFFLINE_COMPOSE = $(COMPOSE) -f docker-compose.yml -f docker-compose.offline.yml
+OFFLINE_TAR ?= dist/didebaan-offline-images.tar
+
+docker-offline-vendor:
+	sh docker/offline/vendor.sh
+
+docker-offline-build:
+	OFFLINE=1 $(COMPOSE) build
+
+docker-offline-bundle:
+	sh docker/offline/bundle.sh dist
+
+docker-offline-load:
+	docker load -i $(OFFLINE_TAR)
+
+docker-offline-up:
+	$(OFFLINE_COMPOSE) up -d
+
+docker-offline-verify:
+	$(OFFLINE_COMPOSE) config -q
+	@echo "offline compose configuration is valid"
 
 # Iran market setup
 setup-iran:

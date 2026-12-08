@@ -1,0 +1,24 @@
+# Offline override — no registry access at any point.
+#
+# Use together with the main file after loading the image bundle:
+#   docker compose -f docker-compose.yml -f docker-compose.offline.yml up -d
+# or simply:  make offline-up
+#
+# `pull_policy: never` makes a missing image fail immediately with a clear
+# message instead of hanging on a registry request. Load the bundle first:
+#   docker load -i dist/didebaan-offline-images.tar
+services:
+  db:
+    pull_policy: never
+  redis:
+    pull_policy: never
+  backend:
+    pull_policy: never
+  worker:
+    pull_policy: never
+  beat:
+    pull_policy: never
+  frontend:
+    pull_policy: never
+  seed:
+    pull_policy: never

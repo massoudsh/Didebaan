@@ -14,8 +14,20 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 # Install dependencies first so source edits reuse the cached layer.
+# The vendored wheelhouse lets this layer build with no network access at all.
+# Set --build-arg OFFLINE=0 to force an install from the package index (needed
+# for non-x86_64 hosts or when refreshing pinned versions).
 COPY backend/requirements.txt ./requirements.txt
-RUN pip install --no-cache-dir -r requirements.txt
+COPY docker/offline/wheelhouse /opt/wheelhouse
+ARG OFFLINE=auto
+RUN set -eu; \
+    if [ "$OFFLINE" != "0" ] && [ -n "$(ls -A /opt/wheelhouse 2>/dev/null)" ] && [ "$(uname -m)" = "x86_64" ]; then \
+        echo "Installing Python dependencies from the vendored wheelhouse"; \
+        pip install --no-index --find-links=/opt/wheelhouse -r requirements.txt; \
+    else \
+        echo "Installing Python dependencies from the package index"; \
+        pip install --no-cache-dir -r requirements.txt; \
+    fi
 
 # Application source (the frontend is a separate image).
 COPY backend/ ./

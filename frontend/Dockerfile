@@ -1,13 +1,28 @@
 # syntax=docker/dockerfile:1
 # Didebaan — React console image: build once with Node, serve with nginx.
 # Build context: ./frontend
+#
+# The build stage uses node:20-slim (glibc) rather than alpine so the vendored
+# npm cache — captured on a glibc x86_64 host — resolves the same optional
+# native packages (rollup, esbuild) and the layer can build fully offline.
 
-FROM node:20-alpine AS build
+FROM node:20-slim AS build
 
 WORKDIR /app
 
+# Dependencies are restored from the vendored npm cache when it matches this
+# platform. --build-arg OFFLINE=0 forces a normal registry install.
 COPY package.json package-lock.json ./
-RUN npm ci
+COPY offline/npm-cache /opt/npm-cache
+ARG OFFLINE=auto
+RUN set -eu; \
+    if [ "$OFFLINE" != "0" ] && [ -n "$(ls -A /opt/npm-cache 2>/dev/null)" ] && [ "$(uname -m)" = "x86_64" ]; then \
+        echo "Installing Node dependencies from the vendored npm cache"; \
+        npm ci --offline --cache /opt/npm-cache --no-audit --no-fund; \
+    else \
+        echo "Installing Node dependencies from the registry"; \
+        npm ci --no-audit --no-fund; \
+    fi
 
 COPY . .
 
