@@ -390,6 +390,21 @@ class AlertViewSet(viewsets.ModelViewSet):
         alert = self.get_object()
         return Response(build_narrative(alert))
 
+    @action(detail=True, methods=['get'], url_path='related')
+    def related(self, request, alert_id=None):
+        """Other alerts recorded for the same customer, newest first (max 10)."""
+        alert = self.get_object()
+        if not alert.customer_id:
+            return Response({'count': 0, 'results': []})
+        queryset = (
+            Alert.objects.filter(customer_id=alert.customer_id)
+            .exclude(pk=alert.pk)
+            .select_related('customer', 'transaction')
+            .order_by('-created_at')[:10]
+        )
+        results = AlertSerializer(queryset, many=True, context=self.get_serializer_context()).data
+        return Response({'count': len(results), 'results': results})
+
     @action(detail=False, methods=['get'])
     def statistics(self, request):
         """Get alert statistics"""

@@ -44,6 +44,37 @@ flowchart RL
 
 ## راه‌اندازی سریع
 
+### همه‌چیز با یک فرمان و یک نشانی
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r backend/requirements.txt
+python backend/manage.py migrate
+make demo
+```
+
+`make demo` رابط را می‌سازد، دادهٔ ساختگی و حساب‌های نمایشی را می‌سازد و سرور را بالا می‌آورد. سپس:
+
+| نشانی | کاربرد |
+|---|---|
+| `http://localhost:8000/` | صفحهٔ ورود سامانه با دسترسی به همهٔ بخش‌ها |
+| `http://localhost:8000/console/` | کنسول عملیاتی (رابط اصلی) |
+| `http://localhost:8000/demo/` | دموی تعاملی بدون حساب |
+| `http://localhost:8000/api/` | مرور API با دکمهٔ «Log in» |
+| `http://localhost:8000/api/docs/` | مستندات Swagger |
+| `http://localhost:8000/admin/` | پنل مدیریت جنگو |
+
+حساب‌های نمایشی (فقط پس از `seed_demo` و فقط در `DEBUG=True`):
+
+| کاربر | نقش | گذرواژه |
+|---|---|---|
+| `demo.auditor` | ممیز (فقط خواندن) | `Demo-Pass-2026!` |
+| `demo.investigator` | بررسی‌کننده | `Demo-Pass-2026!` |
+| `demo.supervisor` | سرپرست | `Demo-Pass-2026!` |
+| `demo.compliance` | افسر انطباق | `Demo-Pass-2026!` |
+
+برای مرور API در مرورگر، از `http://localhost:8000/api-auth/login/` وارد شوید؛ همهٔ صفحه‌های API دکمهٔ «Log in» دارند و پس از ورود، فرم ارسال درخواست هم نمایش داده می‌شود.
+
 ### دموی تعاملی بدون حساب
 
 در صفحهٔ ورود، **«مشاهدهٔ دموی تعاملی»** را انتخاب کنید یا `/#demo` را روی نشانی کنسول باز کنید. دمو به بک‌اند، حساب یا `seed_demo` نیاز ندارد و از داده‌های واقعی استفاده نمی‌کند.

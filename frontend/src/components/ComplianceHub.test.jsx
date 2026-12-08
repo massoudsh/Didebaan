@@ -136,3 +136,28 @@ test('report workflow approves through a confirmation and records history', asyn
   assert.deepEqual(approved, { reportId: 'R-1', comment: 'تأیید شد' });
   assert.ok(view().includes('APPROVAL'));
 });
+
+test('a compliance officer can generate a report draft and it opens in the workflow', async () => {
+  let payload;
+  api.reports = async () => ({ results: [] });
+  api.generateReport = async (body) => {
+    payload = body;
+    return { report_id: 'R-9', report_type: 'SAR', status: 'DRAFT', title: 'گزارش تازه' };
+  };
+  api.reportComments = async () => [];
+  await mount();
+  await act(async () => button('گزارش‌های نظارتی').props.onClick());
+  assert.ok(view().includes('گزارشی ثبت نشده'));
+  await act(async () => button('ساخت گزارش جدید').props.onClick());
+  const dateInputs = renderer.root.findAll((node) => node.type === 'input' && node.props.type === 'date');
+  await act(async () => dateInputs[0].props.onChange({ target: { value: '2026-12-01' } }));
+  await act(async () => dateInputs[1].props.onChange({ target: { value: '2026-12-07' } }));
+  await act(async () => renderer.root.findByType('form').props.onSubmit({ preventDefault() {} }));
+  assert.equal(payload.report_type, 'SAR');
+  assert.equal(payload.format, 'JSON');
+  assert.ok(payload.period_start.startsWith('2026-12-01'));
+  assert.ok(payload.period_end.startsWith('2026-12-07'));
+  assert.equal(payload.threshold, undefined);
+  assert.ok(view().includes('R-9'));
+  assert.ok(view().includes('پیش‌نویس'));
+});

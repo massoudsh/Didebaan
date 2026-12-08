@@ -348,6 +348,8 @@ function ReportWorkflow({ compliance, setBusy, setError, setNotice }) {
   const [history, setHistory] = useState([]);
   const [comment, setComment] = useState('');
   const [pending, setPending] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [draft, setDraft] = useState({ report_type: 'SAR', period_start: '', period_end: '', format: 'JSON', threshold: '' });
 
   const load = useCallback(async () => {
     setState({ loading: true });
@@ -359,6 +361,30 @@ function ReportWorkflow({ compliance, setBusy, setError, setNotice }) {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  async function create(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const body = {
+        report_type: draft.report_type,
+        period_start: new Date(`${draft.period_start}T00:00:00`).toISOString(),
+        period_end: new Date(`${draft.period_end}T23:59:59`).toISOString(),
+        format: draft.format,
+      };
+      if (draft.report_type === 'CTR' && draft.threshold.trim()) body.threshold = draft.threshold.trim();
+      const report = await api.generateReport(body);
+      setCreating(false);
+      setNotice(`گزارش ${report.report_id} ساخته شد و در وضعیت پیش‌نویس است.`);
+      await load();
+      open(report);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function open(report) {
     setSelected(report);
@@ -401,7 +427,49 @@ function ReportWorkflow({ compliance, setBusy, setError, setNotice }) {
 
   return (
     <div className="card panel">
-      {reports.length === 0 ? <EmptyState title="گزارشی ثبت نشده">گزارش‌های SAR/CTR از API گزارش‌ها ساخته می‌شوند.</EmptyState> : (
+      <div className="panel-head">
+        <h3>گزارش‌های نظارتی</h3>
+        <Button variant={reports.length ? 'ghost' : 'primary'} onClick={() => setCreating((open) => !open)} aria-expanded={creating}>
+          {creating ? 'بستن فرم' : 'ساخت گزارش جدید'}
+        </Button>
+      </div>
+      {creating && (
+        <form className="report-form" onSubmit={create} aria-label="ساخت گزارش نظارتی">
+          <div className="filters">
+            <div className="field">
+              <label htmlFor="report-type">نوع گزارش</label>
+              <select id="report-type" value={draft.report_type} onChange={(event) => setDraft({ ...draft, report_type: event.target.value })}>
+                {Object.entries(REPORT_TYPE).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="report-format">قالب خروجی</label>
+              <select id="report-format" value={draft.format} onChange={(event) => setDraft({ ...draft, format: event.target.value })}>
+                <option value="JSON">JSON</option>
+                <option value="CSV">CSV</option>
+                <option value="PDF">PDF</option>
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="report-start">شروع دوره</label>
+              <input id="report-start" type="date" required value={draft.period_start} onChange={(event) => setDraft({ ...draft, period_start: event.target.value })} />
+            </div>
+            <div className="field">
+              <label htmlFor="report-end">پایان دوره</label>
+              <input id="report-end" type="date" required value={draft.period_end} onChange={(event) => setDraft({ ...draft, period_end: event.target.value })} />
+            </div>
+            {draft.report_type === 'CTR' && (
+              <div className="field">
+                <label htmlFor="report-threshold">آستانهٔ مبلغ (ریال، اختیاری)</label>
+                <input id="report-threshold" type="number" min="0" step="1" dir="ltr" value={draft.threshold} onChange={(event) => setDraft({ ...draft, threshold: event.target.value })} placeholder="۵۰۰۰۰۰۰۰۰" />
+              </div>
+            )}
+          </div>
+          <p className="muted">گزارش در وضعیت پیش‌نویس ساخته می‌شود و پیش از ارسال باید تأیید شود. SAR به هشدارهای دوره و CTR به تراکنش‌های دوره نیاز دارد.</p>
+          <Button variant="primary" type="submit">ساخت پیش‌نویس گزارش</Button>
+        </form>
+      )}
+      {reports.length === 0 ? <EmptyState title="گزارشی ثبت نشده">با «ساخت گزارش جدید» یک پیش‌نویس SAR یا CTR بسازید.</EmptyState> : (
         <ul className="rule-list" aria-label="فهرست گزارش‌ها">
           {reports.map((report) => (
             <li key={report.report_id}>

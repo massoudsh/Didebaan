@@ -41,6 +41,9 @@ db.sqlite3-journal
 # Backend logs (keep directory structure via .gitkeep if needed)
 backend/logs/*.log
 
+# Generated regulatory report files
+backend/reports/
+
 # IDE / OS
 .idea/
 .vscode/

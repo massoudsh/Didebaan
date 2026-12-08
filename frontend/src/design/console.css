@@ -151,3 +151,8 @@ body { background: var(--color-bg); }
   .login-layout { grid-template-columns: 1fr; }
   .login-features { display: none; }
 }
+
+/* Report creation form */
+.report-form { background: var(--surface-soft); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 1rem; margin-bottom: 1rem; }
+.report-form .filters { padding: 0; margin-bottom: .5rem; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.report-form .btn { margin-top: .25rem; }

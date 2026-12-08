@@ -2,6 +2,9 @@ import { useState } from 'react';
 import Icon from './ConsoleIcon.jsx';
 import { auth, login } from '../api.js';
 
+// Demo accounts exist only after `manage.py seed_demo`; never advertise them in production builds.
+const DEMO_HINT = (import.meta.env?.VITE_ENVIRONMENT || 'development') !== 'production';
+
 export default function Login({ onLogin }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -52,6 +55,11 @@ export default function Login({ onLogin }) {
         <div className="login-demo">
           <a className="btn" href="#demo">مشاهدهٔ دموی تعاملی <Icon name="arrow" size={17} /></a>
           <small className="muted">بدون ورود · فقط با داده‌های ساختگی</small>
+          {DEMO_HINT && (
+            <small className="muted" dir="ltr">
+              demo accounts: demo.compliance / Demo-Pass-2026!
+            </small>
+          )}
         </div>
         </form>
       </div>

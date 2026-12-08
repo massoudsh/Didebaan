@@ -6,9 +6,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#172129">
   <title>دیده‌بان | مرکز کنترل ریسک</title>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="{% static 'aml/chart.umd.min.js' %}"></script>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap');
 
     :root {
       --bg: #10171b;
@@ -122,6 +121,11 @@
       <div class="nav-label">مرکز کنترل</div>
       <nav class="nav">
         <a href="/" class="active"><span class="nav-icon">◈</span>نمای کلی</a>
+        <a href="/console/"><span class="nav-icon">◧</span>کنسول عملیات</a>
+        <a href="/demo/"><span class="nav-icon">▶</span>دموی تعاملی</a>
+      </nav>
+      <div class="nav-label">داده‌ها (نیازمند ورود)</div>
+      <nav class="nav">
         <a href="/api/alerts/"><span class="nav-icon">!</span>هشدارها</a>
         <a href="/api/transactions/"><span class="nav-icon">↔</span>تراکنش‌ها</a>
         <a href="/api/customers/"><span class="nav-icon">○</span>مشتریان</a>
@@ -165,9 +169,10 @@
 
         <aside>
           <section class="panel" aria-labelledby="links-title"><div class="panel-heading"><h2 id="links-title">دسترسی سریع</h2></div><div class="quick-links">
-            <a class="quick-link" href="{% url 'aml_admin:index' %}"><span>ورود به پنل مدیریت</span><b>←</b></a>
+            <a class="quick-link" href="/console/"><span>ورود به کنسول عملیات</span><b>←</b></a>
+            <a class="quick-link" href="/demo/"><span>دموی تعاملی (بدون حساب)</span><b>▶</b></a>
+            <a class="quick-link" href="/api-auth/login/?next=/api/"><span>ورود به API و پنل مدیریت</span><b>←</b></a>
             <a class="quick-link" href="/api/docs/"><span>مستندات API</span><b>←</b></a>
-            <a class="quick-link" href="/api/alerts/export/?export_format=xlsx"><span>خروجی اکسل هشدارها</span><b>↓</b></a>
             <a class="quick-link" href="/api/health/"><span>بررسی سلامت سرویس</span><b>↗</b></a>
           </div></section>
           <section class="panel" style="margin-top:18px" aria-labelledby="facts-title"><div class="panel-heading"><h2 id="facts-title">زمینهٔ انطباق</h2></div><div class="facts"><div class="fact"><span>بازار هدف</span><strong>فین‌تک ایران</strong></div><div class="fact"><span>واحد ناظر</span><strong>FIU / بانک مرکزی</strong></div><div class="fact"><span>ارز پایه</span><strong>ریال ایران (IRR)</strong></div><div class="fact"><span>آستانه CTR</span><strong>۵۰۰ میلیون ریال</strong></div></div></section>

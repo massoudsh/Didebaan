@@ -193,6 +193,7 @@ export const api = {
   routing: (limit = 25) => request('/api/compliance/routing/', { params: { limit } }),
   applyRouting: (body) => request('/api/compliance/routing/apply/', { method: 'POST', body }),
   reports: (params) => request('/api/reports/', { params }),
+  generateReport: (body) => request('/api/reports/generate/', { method: 'POST', body }),
   reportComments: (reportId) => request(`/api/reports/${encodeURIComponent(reportId)}/comments/`),
   addReportComment: (reportId, comment) =>
     request(`/api/reports/${encodeURIComponent(reportId)}/comments/`, { method: 'POST', body: { comment } }),

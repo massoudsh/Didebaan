@@ -6,10 +6,10 @@ MANAGE = cd backend && $(PYTHON) manage.py
 VENV = backend/venv
 VENV_BIN = $(VENV)/bin
 
-.PHONY: help venv install migrate run run-prod test shell createsuperuser collectstatic create-sample-rules check docker-build docker-up docker-down docker-stop docker-restart docker-ps docker-logs docker-doctor docker-seed docker-admin docker-migrate docker-test docker-reset docker-offline-vendor docker-offline-build docker-offline-bundle docker-offline-load docker-offline-up docker-offline-verify
+.PHONY: help venv install migrate run run-prod test shell createsuperuser collectstatic create-sample-rules check console demo docker-build docker-up docker-down docker-stop docker-restart docker-ps docker-logs docker-doctor docker-seed docker-admin docker-migrate docker-test docker-reset docker-offline-vendor docker-offline-build docker-offline-bundle docker-offline-load docker-offline-up docker-offline-verify
 
 help:
-	@echo "Didebaan AML — targets: venv, install, migrate, run, run-prod, test, shell, createsuperuser, collectstatic, create-sample-rules"
+	@echo "Didebaan AML — targets: venv, install, migrate, run, run-prod, test, shell, createsuperuser, collectstatic, create-sample-rules, console, demo"
 	@echo "Docker — targets: docker-build, docker-up, docker-down, docker-stop, docker-restart, docker-ps, docker-logs SERVICE=..., docker-doctor, docker-seed, docker-admin, docker-migrate, docker-test, docker-reset"
 	@echo "Offline — targets: docker-offline-vendor, docker-offline-build, docker-offline-bundle, docker-offline-load, docker-offline-up, docker-offline-verify"
 
@@ -24,6 +24,17 @@ migrate:
 	$(MANAGE) migrate
 
 run:
+	$(MANAGE) runserver 0.0.0.0:8000
+
+# Build the React console so Django serves it at /console/ (single origin).
+console:
+	npm --prefix frontend ci --offline --cache ./frontend/offline/npm-cache --no-audit --no-fund || \
+		npm --prefix frontend ci --no-audit --no-fund
+	npm --prefix frontend run build
+
+# One command for a local demo: console + fictional data + demo role accounts.
+demo: console
+	$(MANAGE) seed_demo
 	$(MANAGE) runserver 0.0.0.0:8000
 
 run-prod:
