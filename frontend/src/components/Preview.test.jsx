@@ -14,7 +14,12 @@ test('demo includes threshold equality and counts only matching fixture observat
   assert.equal(thresholdImpact(amount, 100).proposed, 7);
   assert.equal(sampleAlerts.find(({ id }) => id === 'SIM-111').value, amount.limit);
   assert.equal(alertTrend(sampleAlerts, 7).reduce((a, b) => a + b), sampleAlerts.length);
-  assert.deepEqual(alertTrend(sampleAlerts, 3), [1, 1, 3]);
+  assert.deepEqual(alertTrend(sampleAlerts, 3), [1, 3, 4]);
+  for (const id of ['merchants', 'daily-amount', 'daily-count']) {
+    const rule = RULES.find((item) => item.id === id);
+    assert.deepEqual(thresholdImpact(rule, rule.limit), { total: 3, baseline: 2, proposed: 2 });
+    assert.equal(thresholdImpact(rule, rule.limit + rule.step).proposed, 1);
+  }
 });
 
 test('direct demo route needs no authentication or network and links alert evidence to its threshold', (t) => {
@@ -42,9 +47,22 @@ test('direct demo route needs no authentication or network and links alert evide
     click('بازنشانی آستانه');
     assert.equal(input.props.value, 8);
     click('هشدارها');
-    act(() => renderer.root.findByType('select').props.onChange({ target: { value: 'CRITICAL' } }));
+    const select = (id, value) => act(() => renderer.root.findByProps({ id }).props.onChange({ target: { value } }));
+    select('preview-severity', 'CRITICAL');
     assert.match(text(renderer.root), /۲ هشدار نمونه/);
     assert.doesNotMatch(text(renderer.root), /SIM-102/);
+    select('preview-alert-type', 'merchants');
+    assert.match(text(renderer.root), /هشداری با این فیلتر پیدا نشد/);
+    select('preview-severity', 'HIGH');
+    assert.match(text(renderer.root), /۱ هشدار نمونه/);
+    click('فعالیت نزد چند پذیرندهٔ متمایز');
+    click('آزمایش این آستانه');
+    const merchantSlider = renderer.root.findByProps({ type: 'range' });
+    assert.equal(merchantSlider.props.value, 6);
+    act(() => merchantSlider.props.onChange({ target: { value: '7' } }));
+    assert.deepEqual(renderer.root.findAllByType('progress').map(({ props }) => props.value), [2, 1]);
+    click('هشدارها');
+    assert.match(text(renderer.root), /۱۸ هشدار نمونه/);
   } finally {
     if (renderer) act(() => renderer.unmount());
   }

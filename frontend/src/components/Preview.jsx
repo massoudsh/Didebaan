@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { fmtNumber, SEVERITY_LABELS, STATUS_LABELS } from '../format.js';
 import { Badge } from './ui.jsx';
 import Icon from './ConsoleIcon.jsx';
-import { alertTrend, RULES, sampleAlerts, thresholdImpact } from './previewData.js';
+import { alertTrend, RULES, RULE_BY_ID, sampleAlerts, thresholdImpact } from './previewData.js';
 
 const NAV = [ ['overview', 'grid', 'نمای کلی'], ['alerts', 'bell', 'هشدارها'], ['thresholds', 'sliders', 'آستانه‌ها'] ];
 const OPEN = ['OPEN', 'UNDER_REVIEW'];
@@ -35,7 +35,7 @@ function AlertList({ rows, onSelect, selectedId }) {
     <li key={row.id}>
       <button className="preview-alert" aria-pressed={selectedId === row.id} onClick={() => onSelect(row)}>
         <span className={`metric-icon sev-${row.severity}`}><Icon name="alert" size={17} /></span>
-        <span className="preview-alert-copy"><strong>{row.title}</strong><small><bdi>{row.id}</bdi> · {row.channel}</small></span>
+        <span className="preview-alert-copy"><strong>{row.title}</strong><small>{RULE_BY_ID[row.ruleId].name} · {row.channel} · <bdi>{row.id}</bdi></small></span>
         <Badge kind="sev" value={row.severity} labels={SEVERITY_LABELS} />
         <Icon name="arrow" size={15} />
       </button>
@@ -45,7 +45,7 @@ function AlertList({ rows, onSelect, selectedId }) {
 
 function AlertEvidence({ row, onRule }) {
   if (!row) return null;
-  const rule = RULES.find(({ id }) => id === row.ruleId);
+  const rule = RULE_BY_ID[row.ruleId];
   return <section className="card panel evidence-panel" aria-labelledby="sample-evidence-title">
     <div className="panel-head"><h3 id="sample-evidence-title">چرا این هشدار فعال شد؟</h3><span className="chip" dir="ltr">{row.id}</span></div>
     <strong>{row.title}</strong>
@@ -58,6 +58,13 @@ function AlertEvidence({ row, onRule }) {
     <div className="row-gap"><Badge kind="st" value={row.status} labels={STATUS_LABELS} /><span className="chip">امتیاز نمونه: {fmtNumber(row.score)} از ۱۰۰</span></div>
     <button className="btn" onClick={() => onRule(rule)}>آزمایش این آستانه <Icon name="arrow" size={15} /></button>
   </section>;
+}
+
+function MatchBar({ label, count, total, tone }) {
+  return <div className={`match-bar ${tone}`}>
+    <div><span>{label}</span><strong>{fmtNumber(count)} / {fmtNumber(total)}</strong></div>
+    <progress max={total} value={count} aria-label={label} />
+  </div>;
 }
 
 function Thresholds({ rule, setRule }) {
@@ -82,6 +89,10 @@ function Thresholds({ rule, setRule }) {
         <div><small>هشدار با آستانهٔ پیشنهادی</small><strong>{fmtNumber(impact.proposed)}</strong></div>
         <div><small>تفاوت</small><strong>{delta === 0 ? 'بدون تغییر' : `${fmtNumber(Math.abs(delta))} ${delta > 0 ? 'بیشتر' : 'کمتر'}`}</strong></div>
       </div>
+      <div className="match-comparison" aria-label="سهم مشاهدات منطبق با آستانه">
+        <MatchBar label="آستانهٔ پایه" count={impact.baseline} total={impact.total} tone="baseline" />
+        <MatchBar label="آستانهٔ پیشنهادی" count={impact.proposed} total={impact.total} tone="proposed" />
+      </div>
       <p className="muted">محاسبه روی {fmtNumber(impact.total)} مشاهدهٔ ساختگی برای این قانون؛ نتیجه به صف هشدار یا تنظیمات سامانه منتقل نمی‌شود.</p>
       <button className="btn" disabled={limit === rule.limit} onClick={() => setLimit(rule.limit)}>بازنشانی آستانه</button>
     </section>
@@ -92,13 +103,14 @@ export default function Preview({ theme, toggleTheme }) {
   const [view, setView] = useState('overview');
   const [days, setDays] = useState(7);
   const [severity, setSeverity] = useState('');
+  const [alertType, setAlertType] = useState('');
   const [selection, setSelection] = useState(sampleAlerts[0].id);
   const [rule, setRule] = useState(RULES[0]);
   const mainRef = useRef(null);
   const evidenceRef = useRef(null);
   const pendingFocus = useRef(null);
   const rows = sampleAlerts.filter(({ day }) => day < days);
-  const filtered = sampleAlerts.filter((row) => !severity || row.severity === severity);
+  const filtered = sampleAlerts.filter((row) => (!severity || row.severity === severity) && (!alertType || row.ruleId === alertType));
   const selected = filtered.find(({ id }) => id === selection) || filtered[0];
 
   useLayoutEffect(() => {
@@ -109,7 +121,10 @@ export default function Preview({ theme, toggleTheme }) {
 
   function navigate(next) {
     if (next !== view) pendingFocus.current = 'main';
-    if (next === 'alerts') setSeverity('');
+    if (next === 'alerts') {
+      setSeverity('');
+      setAlertType('');
+    }
     setView(next);
   }
   function selectAlert(row) {
@@ -151,8 +166,13 @@ export default function Preview({ theme, toggleTheme }) {
             <section className="card panel"><div className="panel-head"><h3>آخرین هشدارها</h3><button className="btn ghost" onClick={() => navigate('alerts')}>همهٔ هشدارها <Icon name="arrow" size={15} /></button></div><AlertList rows={rows.slice(0, 3)} onSelect={selectAlert} /></section>
           </div>
         </> : view === 'alerts' ? <>
-          <div className="page-head preview-heading"><div><h2>صف هشدارهای نمونه</h2><p className="muted">برای دیدن علت و دادهٔ مقایسه، یک هشدار را انتخاب کنید.</p></div><div className="field"><label htmlFor="preview-severity">شدت هشدار</label><select id="preview-severity" value={severity} onChange={(event) => setSeverity(event.target.value)}><option value="">همهٔ شدت‌ها</option>{Object.entries(SEVERITY_LABELS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></div></div>
-          <div className="preview-grid"><section className="card panel"><h3>{fmtNumber(filtered.length)} هشدار نمونه</h3><AlertList rows={filtered} onSelect={selectAlert} selectedId={selected?.id} /></section><div ref={evidenceRef} tabIndex={-1} className="evidence-slot"><AlertEvidence row={selected} onRule={openRule} /></div></div>
+          <div className="page-head preview-heading"><div><h2>صف هشدارهای نمونه</h2><p className="muted">برای دیدن علت و دادهٔ مقایسه، یک هشدار را انتخاب کنید.</p></div></div>
+          <div className="card preview-filter-bar">
+            <div className="field"><label htmlFor="preview-alert-type">نوع هشدار</label><select id="preview-alert-type" value={alertType} onChange={(event) => setAlertType(event.target.value)}><option value="">همهٔ انواع</option>{RULES.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select></div>
+            <div className="field"><label htmlFor="preview-severity">شدت هشدار</label><select id="preview-severity" value={severity} onChange={(event) => setSeverity(event.target.value)}><option value="">همهٔ شدت‌ها</option>{Object.entries(SEVERITY_LABELS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></div>
+            <button type="button" className="btn ghost" disabled={!severity && !alertType} onClick={() => { setSeverity(''); setAlertType(''); }}>پاک‌کردن فیلترها</button>
+          </div>
+          <div className="preview-grid"><section className="card panel"><h3 aria-live="polite">{fmtNumber(filtered.length)} هشدار نمونه</h3><AlertList rows={filtered} onSelect={selectAlert} selectedId={selected?.id} /></section><div ref={evidenceRef} tabIndex={-1} className="evidence-slot"><AlertEvidence row={selected} onRule={openRule} /></div></div>
         </> : <>
           <div className="page-head preview-heading"><div><h2>آزمایشگاه آستانه‌ها</h2><p className="muted">تغییر آستانه و شمارش هشدارهای حاصل، فقط روی دادهٔ ساختگی.</p></div></div>
           <Thresholds key={rule.id} rule={rule} setRule={setRule} />

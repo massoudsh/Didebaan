@@ -12,6 +12,7 @@ from django.db.models import Sum, Count, Q, Avg
 from django.db.models.functions import TruncDay
 
 from aml.models import Rule, Transaction, Customer, Device, Merchant, WatchlistEntry
+from aml.rules.network_thresholds import valid_network_threshold
 
 logger = logging.getLogger('aml')
 
@@ -141,12 +142,32 @@ class RuleEngine:
                 reason = f"Daily transaction amount {today_total} exceeds threshold {threshold}"
                 risk_score = max(risk_score, min(100, float(today_total / threshold) * 50))
         
+        network_reasons = []
+        window = Transaction.objects.filter(
+            transaction_date__gte=transaction.transaction_date - timedelta(hours=24),
+            transaction_date__lte=transaction.transaction_date,
+            status='COMPLETED',
+        )
+        for key, scope, field, label in (
+            ('device_customer_count_threshold', {'device_id': transaction.device_id}, 'customer_id', 'Distinct customers on device'),
+            ('customer_merchant_count_threshold', {'customer_id': transaction.customer_id}, 'merchant_id', 'Distinct merchants for customer'),
+        ):
+            if key not in config or not all(scope.values()) or not getattr(transaction, field):
+                continue
+            threshold = config[key]
+            if not valid_network_threshold(threshold):
+                continue
+            count = window.filter(**scope).aggregate(total=Count(field, distinct=True))['total']
+            if count >= threshold:
+                network_reasons.append(f'{label} in 24 hours: {count} (threshold {threshold})')
+                risk_score = max(risk_score, min(100, float(count / threshold) * 60))
+
         return {
-            'triggered': triggered,
-            'reason': reason,
+            'triggered': triggered or bool(network_reasons),
+            'reason': '; '.join(filter(None, [reason, *network_reasons])),
             'risk_score': risk_score
         }
-    
+
     def _evaluate_pattern_rule(self, rule: Rule, transaction: Transaction, config: Dict) -> Dict:
         """
         Evaluate pattern-based rules (structuring, layering, etc.)

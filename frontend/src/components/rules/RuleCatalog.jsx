@@ -27,6 +27,8 @@ const THRESHOLD_FIELDS = [
   ['amount_threshold', 'مبلغ هر تراکنش', 'ریال'],
   ['daily_count_threshold', 'تعداد روزانهٔ تراکنش‌ها', 'تراکنش'],
   ['daily_amount_threshold', 'مجموع مبلغ روزانه', 'ریال'],
+  ['device_customer_count_threshold', 'مشتریان متمایز هر دستگاه · ۲۴ ساعت', 'مشتری'],
+  ['customer_merchant_count_threshold', 'پذیرندگان متمایز هر مشتری · ۲۴ ساعت', 'پذیرنده'],
 ];
 
 export function thresholdCards(rule) {

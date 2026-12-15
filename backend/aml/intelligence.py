@@ -15,6 +15,7 @@ from rest_framework.renderers import JSONRenderer
 from .models import Alert, Customer, Rule, Transaction, WatchlistEntry
 from .permissions import CompliancePermission, RolePermission
 from .rules.aml_rules import RuleEngine
+from .rules.network_thresholds import NETWORK_THRESHOLD_KEYS, valid_network_threshold
 from .serializers import AlertSerializer, AlertCommentSerializer
 from .services.alert_generator import get_alert_generator
 
@@ -53,7 +54,7 @@ def normalize_text(value):
 
 
 CONFIG_KEYS = {
-    'THRESHOLD': {'amount_threshold', 'daily_count_threshold', 'daily_amount_threshold'},
+    'THRESHOLD': {'amount_threshold', 'daily_count_threshold', 'daily_amount_threshold'} | NETWORK_THRESHOLD_KEYS,
     'PATTERN': {'structuring_threshold', 'structuring_count', 'lookback_days',
                 'rapid_transaction_threshold', 'rapid_transaction_minutes', 'rapid_transaction_count'},
     'BEHAVIORAL': {'amount_increase_threshold', 'lookback_days', 'pattern_change_detection',
@@ -68,7 +69,10 @@ def validate_configuration(rule_type, config):
     if not isinstance(config, dict) or not config or set(config) - CONFIG_KEYS[rule_type]:
         raise serializers.ValidationError({'configuration': 'Empty or unsupported configuration keys.'})
     for key, value in config.items():
-        if key == 'high_risk_countries':
+        if key in NETWORK_THRESHOLD_KEYS:
+            if not valid_network_threshold(value):
+                raise serializers.ValidationError({'configuration': f'{key} must be an integer from 1 to 1000000000.'})
+        elif key == 'high_risk_countries':
             if not isinstance(value, list) or len(value) > 250 or any(
                 not isinstance(c, str) or len(c) != 2 or not c.isascii() or not c.isalpha() or c != c.upper()
                 for c in value

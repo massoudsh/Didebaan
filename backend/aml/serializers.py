@@ -2,6 +2,7 @@
 DRF Serializers for AML models
 """
 from rest_framework import serializers
+from .rules.network_thresholds import NETWORK_THRESHOLD_KEYS, valid_network_threshold
 from .models import Customer, Transaction, Alert, AlertComment, RiskScore, Rule, Report, ReportComment, AuditLog, Device, Merchant, WatchlistEntry
 
 
@@ -70,7 +71,16 @@ class TransactionSerializer(serializers.ModelSerializer):
 
 class RuleSerializer(serializers.ModelSerializer):
     """Serializer for Rule model"""
-    
+
+    def validate(self, attrs):
+        rule_type = attrs.get('rule_type', getattr(self.instance, 'rule_type', None))
+        config = attrs.get('configuration', getattr(self.instance, 'configuration', None))
+        if isinstance(config, dict):
+            for key in sorted(NETWORK_THRESHOLD_KEYS.intersection(config)):
+                if rule_type != 'THRESHOLD' or not valid_network_threshold(config[key]):
+                    raise serializers.ValidationError({'configuration': f'{key} requires a THRESHOLD rule and an integer from 1 to 1000000000.'})
+        return attrs
+
     class Meta:
         model = Rule
         fields = [

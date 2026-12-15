@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -88,6 +88,39 @@ class IntelligenceTest(TestCase):
         by_id = {r['transaction_id']: r for r in response.data['results']}
         self.assertFalse(by_id['T-1']['candidate_match'])
         self.assertTrue(by_id['later']['candidate_match'])
+
+    @override_settings(CACHES={'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+                                           'LOCATION': 'network-threshold-test'}})
+    def test_network_thresholds_count_distinct_entities_in_the_rolling_window(self):
+        device = Device.objects.create(device_id='D-network')
+        shops = [Merchant.objects.create(merchant_id=f'M-{i}', name=f'Shop {i}') for i in range(3)]
+        customer = Customer.objects.create(customer_id='C-2', email='c2@example.invalid')
+        ignored = Customer.objects.create(customer_id='C-3', email='c3@example.invalid')
+        stamp = self.txn.transaction_date
+        self.txn.device, self.txn.merchant = device, shops[0]
+        self.txn.save()
+        self.make_transaction('same', device=device, merchant=shops[0], transaction_date=stamp - timedelta(minutes=5))
+        boundary = stamp - timedelta(hours=24)
+        self.make_transaction('other-customer', device=device, customer=customer, transaction_date=boundary)
+        self.make_transaction('other-merchant', merchant=shops[1], transaction_date=boundary)
+        self.make_transaction('failed', device=device, customer=ignored, status='FAILED', transaction_date=stamp)
+        self.make_transaction('too-old', device=device, customer=ignored, merchant=shops[2], transaction_date=boundary - timedelta(seconds=1))
+        self.make_transaction('future', device=device, customer=ignored, merchant=shops[2], transaction_date=stamp + timedelta(seconds=1))
+
+        for key in ('device_customer_count_threshold', 'customer_merchant_count_threshold'):
+            with self.subTest(key=key):
+                self.rule.configuration = {key: 3}
+                self.rule.save()
+                response = self.simulate({key: 2})
+                self.assertEqual(response.status_code, 200)
+                rows = {row['transaction_id']: row for row in response.data['results']}
+                self.assertFalse(rows['T-1']['baseline_match'])
+                self.assertTrue(rows['T-1']['candidate_match'])
+                for invalid in (0, 1.5, True, '2'):
+                    config = {key: invalid}
+                    self.assertEqual(self.simulate(config).status_code, 400)
+                    self.assertEqual(self.client.patch(f'/api/rules/{self.rule.pk}/', {'configuration': config}, format='json').status_code, 400)
+                self.assertEqual(self.client.patch(f'/api/rules/{self.rule.pk}/', {'configuration': {key: 2}}, format='json').status_code, 200)
 
     def test_pattern_and_behavioral_simulation(self):
         self.make_transaction('earlier', amount=10, transaction_date=self.txn.transaction_date - timedelta(minutes=1))
