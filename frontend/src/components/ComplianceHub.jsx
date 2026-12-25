@@ -369,8 +369,8 @@ function ReportWorkflow({ compliance, setBusy, setError, setNotice }) {
     try {
       const body = {
         report_type: draft.report_type,
-        period_start: new Date(`${draft.period_start}T00:00:00`).toISOString(),
-        period_end: new Date(`${draft.period_end}T23:59:59`).toISOString(),
+        period_start: new Date(`${draft.period_start}T00:00:00.000Z`).toISOString(),
+        period_end: new Date(`${draft.period_end}T23:59:59.999Z`).toISOString(),
         format: draft.format,
       };
       if (draft.report_type === 'CTR' && draft.threshold.trim()) body.threshold = draft.threshold.trim();
